@@ -13,11 +13,18 @@
     <td>{{ r.problem }}</td>
     <td>
       <form method="post" action="{{ url_for('admin_repair_status', rid=r.id) }}">
-        <select name="status">
-          {% for s in ['new','in_progress','waiting_parts','done','cancelled'] %}
-            <option value="{{ s }}" {% if r.status==s %}selected{% endif %}>{{ s }}</option>
-          {% endfor %}
-        </select>
+        {% set status_labels = {
+  'new': 'Новая',
+  'in_progress': 'В работе',
+  'waiting_parts': 'Ожидает запчасти',
+  'done': 'Готово',
+  'cancelled': 'Отменена'
+} %}
+<select name="status">
+  {% for s, label in status_labels.items() %}
+    <option value="{{ s }}" {% if r.status==s %}selected{% endif %}>{{ label }}</option>
+  {% endfor %}
+</select>
         <input name="price" type="number" step="0.01" value="{{ r.price }}" style="width:80px">
         <button class="btn small">OK</button>
       </form>
