@@ -7,7 +7,7 @@ from flask_login import (LoginManager, login_user, logout_user,
 from werkzeug.security import generate_password_hash, check_password_hash
 from models import db, User, RepairOrder, Product, CartItem, Order, OrderItem
 
-app = Flask(__name__)@app.after_request
+app = Flask(__name__) @app.after_request
 def add_header(response):
     # Запрещаем кэшировать HTML-страницы (они всегда должны быть свежими)
     if response.mimetype == 'text/html':
