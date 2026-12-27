@@ -1,7 +1,13 @@
 ﻿{% extends "base.html" %}
 {% block content %}
 <section class="hero">
-  <h1>Перезагрузка</h1>
+  <div class="hero-brand">
+    <img src="/static/icon-192.png" alt="Перезагрузка" class="hero-logo">
+    <div class="hero-text">
+      <h1 class="hero-title">Пере<span class="hero-accent">загрузка</span></h1>
+      <p class="hero-slogan">Даём технике новую жизнь</p>
+    </div>
+  </div>
   <p>Ремонт электроники и аксессуары. Быстро. С гарантией.</p>
   <div class="buttons">
     <a class="btn" href="{{ url_for('repair') }}">Оставить заявку на ремонт</a>
