@@ -1,6 +1,18 @@
 ﻿* { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f6f9; color: #222; line-height: 1.5; }
-header { background: #1e293b; color: #fff; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+header {
+  background: linear-gradient(115deg, #ffffff 0%, #ffffff 45%, #16a34a 45%, #16a34a 100%);
+  /* 115deg — угол наклона перехода. Чем больше угол, тем более косой переход */
+  /* #ffffff — левая (белая) часть */
+  /* #16a34a — правая (зелёная) часть, поменяйте на ваш оттенок зелёного */
+  color: #fff;
+  padding: 12px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
 header .logo {
   display: inline-flex;
   align-items: center;
