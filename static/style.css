@@ -220,7 +220,7 @@ h2 { margin: 24px 0 12px; }
 }
 
 @media (max-width: 480px) {
-  .hero-logo { width: 48px; height: 48px; }
+  .hero-logo { width: 80px; height: 80px; }
   .hero-title { font-size: 26px; }
   .hero-slogan { font-size: 11px; }
 }
