@@ -10,7 +10,14 @@
   <h3>Заявка №{{ order.id }}</h3>
   <p><b>Устройство:</b> {{ order.device }}</p>
   <p><b>Проблема:</b> {{ order.problem }}</p>
-  <p><b>Статус:</b> <span class="status {{ order.status }}">{{ order.status }}</span></p>
+  {% set status_labels = {
+  'new': 'Новая',
+  'in_progress': 'В работе',
+  'waiting_parts': 'Ожидает запчасти',
+  'done': 'Готово',
+  'cancelled': 'Отменена'
+} %}
+<p><b>Статус:</b> <span class="status {{ order.status }}">{{ status_labels.get(order.status, order.status) }}</span></p>
   <p><b>Стоимость:</b> {{ order.price }} ₽</p>
 </div>
 {% endif %}
