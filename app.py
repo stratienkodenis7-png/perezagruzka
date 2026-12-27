@@ -7,7 +7,14 @@ from flask_login import (LoginManager, login_user, logout_user,
 from werkzeug.security import generate_password_hash, check_password_hash
 from models import db, User, RepairOrder, Product, CartItem, Order, OrderItem
 
-app = Flask(__name__)
+app = Flask(__name__)@app.after_request
+def add_header(response):
+    # Запрещаем кэшировать HTML-страницы (они всегда должны быть свежими)
+    if response.mimetype == 'text/html':
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+    return response
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "change-me-in-prod")
 db_url = os.environ.get("DATABASE_URL", "sqlite:///service.db")
 if db_url.startswith("postgres://"):
