@@ -1,12 +1,25 @@
 {
-  "background_color": "#ffffff",
-  "dir": "ltr",
-  "display": "standalone",
-  "name": "perezagruzka.onrender",
-  "orientation": "portrait",
-  "scope": "/",
-  "short_name": "perezagruzka.onrender",
+  "name": "Перезагрузка",
+  "short_name": "Перезагрузка",
+  "description": "Ремонт электроники и магазин аксессуаров",
   "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
   "theme_color": "#1e293b",
-  "lang": "ru"
+  "orientation": "portrait",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "/static/icon-192.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icon-512.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
 }
