@@ -224,3 +224,57 @@ h2 { margin: 24px 0 12px; }
   .hero-title { font-size: 26px; }
   .hero-slogan { font-size: 11px; }
 }
+     /* === Главная: логотип сверху, текст по центру === */
+.hero-brand {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  margin-bottom: 14px !important;
+  text-align: center !important;
+}
+
+.hero-logo {
+  width: 96px !important;
+  height: 96px !important;
+  object-fit: contain !important;
+  flex-shrink: 0 !important;
+  display: block !important;
+  margin: 0 auto !important;
+}
+
+.hero-text {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  line-height: 1.1 !important;
+}
+
+.hero-title {
+  font-size: 32px !important;
+  font-weight: 900 !important;
+  font-family: "Arial Black", Impact, sans-serif !important;
+  letter-spacing: 0.5px !important;
+  color: #111111 !important;
+  margin: 0 !important;
+}
+
+.hero-accent {
+  color: #16a34a !important;
+}
+
+.hero-slogan {
+  font-size: 13px !important;
+  color: #111111 !important;
+  margin: 4px 0 0 0 !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.3px !important;
+}
+
+@media (max-width: 480px) {
+  .hero-logo { width: 80px !important; height: 80px !important; }
+  .hero-title { font-size: 26px !important; }
+  .hero-slogan { font-size: 11px !important; }
+}
