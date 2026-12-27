@@ -176,3 +176,51 @@ h2 { margin: 24px 0 12px; }
     flex-wrap: wrap;
   }
 }
+     .hero-accent {
+  color: #16a34a !important;
+}
+
+.hero-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.hero-logo {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.hero-text {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  line-height: 1.1;
+}
+
+.hero-title {
+  font-size: 32px;
+  font-weight: 900;
+  font-family: "Arial Black", Impact, sans-serif;
+  letter-spacing: 0.5px;
+  color: #111111;
+  margin: 0;
+}
+
+.hero-slogan {
+  font-size: 13px;
+  color: #111111;
+  margin: 4px 0 0 0;
+  font-weight: 400;
+  letter-spacing: 0.3px;
+}
+
+@media (max-width: 480px) {
+  .hero-logo { width: 48px; height: 48px; }
+  .hero-title { font-size: 26px; }
+  .hero-slogan { font-size: 11px; }
+}
