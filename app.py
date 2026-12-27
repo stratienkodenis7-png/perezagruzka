@@ -1,0 +1,232 @@
+﻿import os
+from functools import wraps
+from flask import (Flask, render_template, request, redirect,
+                   url_for, flash, send_from_directory, current_app)
+from flask_login import (LoginManager, login_user, logout_user,
+                         login_required, current_user)
+from werkzeug.security import generate_password_hash, check_password_hash
+from models import db, User, RepairOrder, Product, CartItem, Order, OrderItem
+
+app = Flask(__name__)
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "change-me-in-prod")
+app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///service.db"
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+db.init_app(app)
+login_manager = LoginManager(app)
+login_manager.login_view = "login"
+
+@login_manager.user_loader
+def load_user(user_id):
+    return db.session.get(User, int(user_id))
+
+def admin_required(f):
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if not current_user.is_authenticated or not current_user.is_admin:
+            flash("Требуется доступ администратора", "error")
+            return redirect(url_for("login"))
+        return f(*args, **kwargs)
+    return wrapper
+
+def seed_data():
+    if not User.query.filter_by(username="admin").first():
+        db.session.add(User(username="admin",
+            password_hash=generate_password_hash("admin123"), is_admin=True))
+    if Product.query.count() == 0:
+        products = [
+            Product(name="Чехол силиконовый iPhone 15", category="Чехлы", price=990, stock=50,
+                    description="Мягкий силиконовый чехол с защитой камеры"),
+            Product(name="Защитное стекло Samsung A54", category="Стёкла", price=490, stock=100,
+                    description="Закалённое стекло 9H"),
+            Product(name="Кабель USB-C 2м", category="Кабели", price=690, stock=40,
+                    description="Быстрая зарядка 60W"),
+            Product(name="Power Bank 20000mAh", category="Питание", price=2490, stock=15,
+                    description="Два порта USB, быстрая зарядка"),
+            Product(name="Наушники TWS", category="Аудио", price=3490, stock=20,
+                    description="Bluetooth 5.3, шумоподавление"),
+        ]
+        db.session.add_all(products)
+    db.session.commit()
+
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+@app.route("/repair", methods=["GET", "POST"])
+def repair():
+    if request.method == "POST":
+        order = RepairOrder(
+            customer_name=request.form["customer_name"].strip(),
+            phone=request.form["phone"].strip(),
+            device=request.form["device"].strip(),
+            problem=request.form["problem"].strip(),
+        )
+        db.session.add(order)
+        db.session.commit()
+        flash(f"Заявка №{order.id} принята! Мы свяжемся с вами.", "success")
+        return redirect(url_for("repair"))
+    return render_template("repair.html")
+
+@app.route("/repair/track", methods=["GET", "POST"])
+def repair_track():
+    order = None
+    if request.method == "POST":
+        try:
+            order = db.session.get(RepairOrder, int(request.form["order_id"]))
+        except ValueError:
+            order = None
+    return render_template("repair_track.html", order=order)
+
+@app.route("/shop")
+def shop():
+    category = request.args.get("category")
+    q = Product.query
+    if category:
+        q = q.filter_by(category=category)
+    products = q.all()
+    categories = [c[0] for c in db.session.query(Product.category).distinct()]
+    return render_template("shop.html", products=products, categories=categories)
+
+@app.route("/cart/add/<int:product_id>", methods=["POST"])
+@login_required
+def cart_add(product_id):
+    product = db.session.get(Product, product_id)
+    if not product:
+        flash("Товар не найден", "error")
+        return redirect(url_for("shop"))
+    item = CartItem.query.filter_by(user_id=current_user.id, product_id=product_id).first()
+    if item:
+        item.quantity += 1
+    else:
+        db.session.add(CartItem(user_id=current_user.id, product_id=product_id, quantity=1))
+    db.session.commit()
+    flash(f"«{product.name}» добавлен в корзину", "success")
+    return redirect(request.referrer or url_for("shop"))
+
+@app.route("/cart")
+@login_required
+def cart():
+    items = CartItem.query.filter_by(user_id=current_user.id).all()
+    total = sum(i.product.price * i.quantity for i in items)
+    return render_template("cart.html", items=items, total=total)
+
+@app.route("/cart/remove/<int:item_id>", methods=["POST"])
+@login_required
+def cart_remove(item_id):
+    item = db.session.get(CartItem, item_id)
+    if item and item.user_id == current_user.id:
+        db.session.delete(item)
+        db.session.commit()
+    return redirect(url_for("cart"))
+
+@app.route("/checkout", methods=["POST"])
+@login_required
+def checkout():
+    items = CartItem.query.filter_by(user_id=current_user.id).all()
+    if not items:
+        flash("Корзина пуста", "error")
+        return redirect(url_for("cart"))
+    total = sum(i.product.price * i.quantity for i in items)
+    order = Order(user_id=current_user.id, total=total,
+                  address=request.form.get("address", ""))
+    db.session.add(order)
+    db.session.flush()
+    for i in items:
+        db.session.add(OrderItem(order_id=order.id, product_id=i.product_id,
+                                 quantity=i.quantity, price=i.product.price))
+        i.product.stock = max(0, i.product.stock - i.quantity)
+        db.session.delete(i)
+    db.session.commit()
+    flash(f"Заказ №{order.id} оформлен!", "success")
+    return redirect(url_for("shop"))
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        username = request.form["username"].strip()
+        password = request.form["password"]
+        if User.query.filter_by(username=username).first():
+            flash("Логин занят", "error")
+        elif len(password) < 6:
+            flash("Пароль минимум 6 символов", "error")
+        else:
+            user = User(username=username,
+                password_hash=generate_password_hash(password),
+                phone=request.form.get("phone", "").strip())
+            db.session.add(user)
+            db.session.commit()
+            login_user(user)
+            return redirect(url_for("index"))
+    return render_template("register.html")
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        user = User.query.filter_by(username=request.form["username"].strip()).first()
+        if user and check_password_hash(user.password_hash, request.form["password"]):
+            login_user(user)
+            return redirect(request.args.get("next") or url_for("index"))
+        flash("Неверный логин или пароль", "error")
+    return render_template("login.html")
+
+@app.route("/logout")
+@login_required
+def logout():
+    logout_user()
+    return redirect(url_for("index"))
+
+@app.route("/admin")
+@admin_required
+def admin():
+    return render_template("admin.html",
+        repairs=RepairOrder.query.order_by(RepairOrder.id.desc()).all(),
+        products=Product.query.all(),
+        orders=Order.query.order_by(Order.id.desc()).all())
+
+@app.route("/admin/repair/<int:rid>/status", methods=["POST"])
+@admin_required
+def admin_repair_status(rid):
+    order = db.session.get(RepairOrder, rid)
+    if order:
+        order.status = request.form["status"]
+        if request.form.get("price"):
+            order.price = float(request.form["price"])
+        db.session.commit()
+    return redirect(url_for("admin"))
+
+@app.route("/admin/product/add", methods=["POST"])
+@admin_required
+def admin_product_add():
+    db.session.add(Product(
+        name=request.form["name"],
+        category=request.form.get("category", ""),
+        description=request.form.get("description", ""),
+        price=float(request.form["price"]),
+        stock=int(request.form["stock"]),
+    ))
+    db.session.commit()
+    return redirect(url_for("admin"))
+
+@app.route("/admin/product/delete/<int:pid>", methods=["POST"])
+@admin_required
+def admin_product_delete(pid):
+    p = db.session.get(Product, pid)
+    if p:
+        db.session.delete(p)
+        db.session.commit()
+    return redirect(url_for("admin"))
+
+@app.route("/service-worker.js")
+def service_worker():
+    response = send_from_directory(current_app.static_folder, "service-worker.js")
+    response.headers["Content-Type"] = "text/javascript"
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+with app.app_context():
+    db.create_all()
+    seed_data()
+
+if __name__ == "__main__":
+    app.run(debug=True)
