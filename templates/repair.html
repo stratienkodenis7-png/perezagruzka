@@ -1,0 +1,11 @@
+﻿{% extends "base.html" %}
+{% block content %}
+<h1>Заявка на ремонт</h1>
+<form method="post" class="form">
+  <label>Ваше имя <input name="customer_name" required></label>
+  <label>Телефон <input name="phone" required placeholder="+7..."></label>
+  <label>Устройство <input name="device" required placeholder="iPhone 13, Samsung A54..."></label>
+  <label>Описание проблемы <textarea name="problem" rows="4" required></textarea></label>
+  <button class="btn" type="submit">Отправить заявку</button>
+</form>
+{% endblock %}

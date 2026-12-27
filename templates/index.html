@@ -1,0 +1,16 @@
+﻿{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1>Перезагрузка</h1>
+  <p>Ремонт электроники и аксессуары. Быстро. С гарантией.</p>
+  <div class="buttons">
+    <a class="btn" href="{{ url_for('repair') }}">Оставить заявку на ремонт</a>
+    <a class="btn secondary" href="{{ url_for('shop') }}">В магазин</a>
+  </div>
+</section>
+<section class="features">
+  <div><h3>⚡ Быстро</h3><p>Большинство ремонтов — в день обращения.</p></div>
+  <div><h3>🛡 Гарантия</h3><p>До 180 дней на работы и запчасти.</p></div>
+  <div><h3>📦 Доставка</h3><p>Аксессуары с доставкой по городу.</p></div>
+</section>
+{% endblock %}

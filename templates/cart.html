@@ -1,0 +1,29 @@
+﻿{% extends "base.html" %}
+{% block content %}
+<h1>Корзина</h1>
+{% if items %}
+<table class="table">
+  <tr><th>Товар</th><th>Цена</th><th>Кол-во</th><th>Сумма</th><th></th></tr>
+  {% for i in items %}
+  <tr>
+    <td>{{ i.product.name }}</td>
+    <td>{{ i.product.price }} ₽</td>
+    <td>{{ i.quantity }}</td>
+    <td>{{ i.product.price * i.quantity }} ₽</td>
+    <td>
+      <form method="post" action="{{ url_for('cart_remove', item_id=i.id) }}">
+        <button class="btn small danger">Удалить</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+<p class="total"><b>Итого: {{ total }} ₽</b></p>
+<form method="post" action="{{ url_for('checkout') }}" class="form">
+  <label>Адрес доставки <input name="address" required></label>
+  <button class="btn" type="submit">Оформить заказ</button>
+</form>
+{% else %}
+<p>Корзина пуста. <a href="{{ url_for('shop') }}">Перейти в магазин</a></p>
+{% endif %}
+{% endblock %}

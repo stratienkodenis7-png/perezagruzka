@@ -1,0 +1,17 @@
+﻿{% extends "base.html" %}
+{% block content %}
+<h1>Проверка статуса заявки</h1>
+<form method="post" class="form">
+  <label>Номер заявки <input name="order_id" required type="number"></label>
+  <button class="btn" type="submit">Проверить</button>
+</form>
+{% if order %}
+<div class="card">
+  <h3>Заявка №{{ order.id }}</h3>
+  <p><b>Устройство:</b> {{ order.device }}</p>
+  <p><b>Проблема:</b> {{ order.problem }}</p>
+  <p><b>Статус:</b> <span class="status {{ order.status }}">{{ order.status }}</span></p>
+  <p><b>Стоимость:</b> {{ order.price }} ₽</p>
+</div>
+{% endif %}
+{% endblock %}
