@@ -1,4 +1,4 @@
-const CACHE_NAME = 'perezagruzka-v2'; // Меняйте версию при каждом обновлении!
+const CACHE_NAME = 'perezagruzka-v3'; // Меняйте версию при каждом обновлении!
 
 self.addEventListener('install', (event) => {
   // Активируем новый Service Worker сразу, не дожидаясь закрытия вкладок
