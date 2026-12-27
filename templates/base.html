@@ -10,7 +10,10 @@
 </head>
 <body>
 <header>
-  <a class="logo" href="{{ url_for('index') }}">🔧 Перезагрузка</a>
+  <a class="logo" href="{{ url_for('index') }}">
+  <img src="/static/icon-192.png" alt="Перезагрузка" style="height:28px; vertical-align:middle; margin-right:8px;">
+  Перезагрузка
+</a>
   <nav>
     <a href="{{ url_for('index') }}">Главная</a>
     <a href="{{ url_for('repair') }}">Ремонт</a>
