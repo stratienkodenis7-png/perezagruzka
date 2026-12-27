@@ -9,7 +9,10 @@ from models import db, User, RepairOrder, Product, CartItem, Order, OrderItem
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "change-me-in-prod")
-app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///service.db"
+db_url = os.environ.get("DATABASE_URL", "sqlite:///service.db")
+if db_url.startswith("postgres://"):
+    db_url = db_url.replace("postgres://", "postgresql://", 1)
+app.config["SQLALCHEMY_DATABASE_URI"] = db_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db.init_app(app)
