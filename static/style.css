@@ -39,17 +39,17 @@ header .logo {
   font-weight: 800;
   font-family: "Arial Black", Impact, sans-serif;
   letter-spacing: 0.5px;
-  color: #ffffff;
+  color: #111111;
 }
 
 .logo-accent {
-  color: #22c55e;
+  color: #16a34a;
 }
 
 .logo-slogan {
   font-size: 11px;
   font-weight: 400;
-  color: #cbd5e1;
+  color: #111111;
   margin-top: 2px;
   letter-spacing: 0.3px;
   white-space: nowrap;
