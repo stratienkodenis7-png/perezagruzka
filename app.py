@@ -167,24 +167,51 @@ def checkout():
     if not items:
         flash("Корзина пуста", "error")
         return redirect(url_for("cart"))
+
     total = sum(i.product.price * i.quantity for i in items)
-    order = Order(user_id=current_user.id, total=total,
-                  address=request.form.get("address", ""))
+    delivery_method = request.form.get("delivery_method", "pickup")
+    payment_method = request.form.get("payment_method", "cash")
+
+    order = Order(
+        user_id=current_user.id,
+        total=total,
+        delivery_method=delivery_method,
+        pickup_address=request.form.get("pickup_address"),
+        address=request.form.get("address"),
+        full_name=request.form.get("full_name"),
+        phone=request.form.get("phone"),
+        payment_method=payment_method,
+        cash_payment=request.form.get("cash_payment") if payment_method == "cash" else None,
+        need_change=bool(request.form.get("need_change")),
+        change_from=float(request.form["change_from"]) if request.form.get("change_from") else None,
+    )
     db.session.add(order)
     db.session.flush()
+
     for i in items:
         db.session.add(OrderItem(order_id=order.id, product_id=i.product_id,
                                  quantity=i.quantity, price=i.product.price))
         i.product.stock = max(0, i.product.stock - i.quantity)
         db.session.delete(i)
+
     db.session.commit()
+
+    if delivery_method == "pickup":
+        delivery_text = f"Самовывоз: {order.pickup_address}"
+    else:
+        delivery_text = f"Доставка: {order.address}\nФИО: {order.full_name}\nТелефон: {order.phone}"
+
+    pay_text = "Онлайн" if payment_method == "online" else f"При получении ({'наличные' if order.cash_payment == 'cash' else 'карта'})"
+    if order.cash_payment == "cash" and order.need_change and order.change_from:
+        pay_text += f", сдача с {int(order.change_from)} ₽"
+
     send_telegram(f"🛒 <b>Новый заказ №{order.id}</b>\n"
                   f"Сумма: {total} ₽\n"
-                  f"Адрес: {request.form.get('address', '')}")
+                  f"{delivery_text}\n"
+                  f"Оплата: {pay_text}")
+
     flash(f"Заказ №{order.id} оформлен!", "success")
     return redirect(url_for("shop"))
-
-@app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
         username = request.form["username"].strip()
