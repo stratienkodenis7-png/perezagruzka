@@ -268,9 +268,7 @@ def service_worker():
     return response
 
 with app.app_context():
-    db.session.execute(db.text("DROP TABLE IF EXISTS order_items CASCADE"))
-    db.session.execute(db.text("DROP TABLE IF EXISTS orders CASCADE"))
-    db.session.commit()
+  
     db.create_all()
     seed_data()
 
