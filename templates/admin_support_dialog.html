@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Диалог с {{ user.username }}</h1>
+<p><a href="{{ url_for('admin_support') }}">← Все диалоги</a></p>
+
+<div class="chat-box">
+  {% for m in messages %}
+    <div class="msg {{ 'support' if m.is_from_support else 'client' }}">
+      <div class="msg-meta">
+        {{ 'Поддержка' if m.is_from_support else user.username }} · {{ m.created_at.strftime('%d.%m %H:%M') }}
+      </div>
+      <div class="msg-text">{{ m.text }}</div>
+    </div>
+  {% endfor %}
+</div>
+
+<form method="post" class="form">
+  <label>Ответ
+    <textarea name="text" rows="3" required></textarea>
+  </label>
+  <button class="btn" type="submit">Отправить</button>
+</form>
+{% endblock %}
