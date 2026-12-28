@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Поддержка</h1>
+
+<div class="chat-box">
+  {% if messages %}
+    {% for m in messages %}
+      <div class="msg {{ 'support' if m.is_from_support else 'client' }}">
+        <div class="msg-meta">
+          {{ 'Поддержка' if m.is_from_support else 'Вы' }} · {{ m.created_at.strftime('%d.%m %H:%M') }}
+        </div>
+        <div class="msg-text">{{ m.text }}</div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p>Нет сообщений. Напишите нам первым!</p>
+  {% endif %}
+</div>
+
+<form method="post" class="form">
+  <label>Ваше сообщение
+    <textarea name="text" rows="3" required></textarea>
+  </label>
+  <button class="btn" type="submit">Отправить</button>
+</form>
+{% endblock %}
