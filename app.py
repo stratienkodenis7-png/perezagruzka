@@ -140,6 +140,8 @@ def shop():
 def cart_add(product_id):
     product = db.session.get(Product, product_id)
     if not product:
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return {"ok": False, "error": "not found"}, 404
         flash("Товар не найден", "error")
         return redirect(url_for("shop"))
     item = CartItem.query.filter_by(user_id=current_user.id, product_id=product_id).first()
@@ -148,6 +150,8 @@ def cart_add(product_id):
     else:
         db.session.add(CartItem(user_id=current_user.id, product_id=product_id, quantity=1))
     db.session.commit()
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return {"ok": True, "qty": item.quantity if item else 1}
     return redirect(request.referrer or url_for("shop"))
 
 @app.route("/cart/set/<int:product_id>", methods=["POST"])
@@ -164,6 +168,8 @@ def cart_set(product_id):
         else:
             db.session.add(CartItem(user_id=current_user.id, product_id=product_id, quantity=qty))
     db.session.commit()
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return {"ok": True, "qty": qty}
     return redirect(request.referrer or url_for("shop"))
 
 
