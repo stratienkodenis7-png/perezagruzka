@@ -126,7 +126,14 @@ def shop():
         q = q.filter_by(category=category)
     products = q.all()
     categories = [c[0] for c in db.session.query(Product.category).distinct()]
-    return render_template("shop.html", products=products, categories=categories)
+
+    cart_qty = {}
+    if current_user.is_authenticated:
+        for item in CartItem.query.filter_by(user_id=current_user.id).all():
+            cart_qty[item.product_id] = item.quantity
+
+    return render_template("shop.html", products=products,
+                           categories=categories, cart_qty=cart_qty)
 
 @app.route("/cart/add/<int:product_id>", methods=["POST"])
 @login_required
@@ -141,9 +148,36 @@ def cart_add(product_id):
     else:
         db.session.add(CartItem(user_id=current_user.id, product_id=product_id, quantity=1))
     db.session.commit()
-    flash(f"«{product.name}» добавлен в корзину", "success")
     return redirect(request.referrer or url_for("shop"))
 
+@app.route("/cart/set/<int:product_id>", methods=["POST"])
+@login_required
+def cart_set(product_id):
+    qty = int(request.form.get("quantity", 1))
+    item = CartItem.query.filter_by(user_id=current_user.id, product_id=product_id).first()
+    if qty <= 0:
+        if item:
+            db.session.delete(item)
+    else:
+        if item:
+            item.quantity = qty
+        else:
+            db.session.add(CartItem(user_id=current_user.id, product_id=product_id, quantity=qty))
+    db.session.commit()
+    return redirect(request.referrer or url_for("shop"))
+
+
+@app.route("/buy-now/<int:product_id>", methods=["POST"])
+@login_required
+def buy_now(product_id):
+    product = db.session.get(Product, product_id)
+    if not product or product.stock == 0:
+        flash("Товар недоступен", "error")
+        return redirect(url_for("shop"))
+    CartItem.query.filter_by(user_id=current_user.id).delete()
+    db.session.add(CartItem(user_id=current_user.id, product_id=product_id, quantity=1))
+    db.session.commit()
+    return redirect(url_for("cart"))
 @app.route("/cart")
 @login_required
 def cart():
