@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block content %}
 <h1>Магазин аксессуаров</h1>
 <div class="filters">
@@ -7,9 +7,10 @@
     <a href="{{ url_for('shop', category=c) }}">{{ c }}</a>
   {% endfor %}
 </div>
+
 <div class="products">
   {% for p in products %}
-  <div class="product">
+  <div class="product" data-id="{{ p.id }}">
     <h3>{{ p.name }}</h3>
     <p class="desc">{{ p.description }}</p>
     <p class="price">{{ p.price }} ₽</p>
@@ -19,17 +20,13 @@
 
     {% if p.stock > 0 %}
       <div class="cart-controls">
-        {% if qty > 0 %}
-          <form method="post" action="{{ url_for('cart_set', product_id=p.id) }}" class="qty-form">
-            <button type="submit" name="quantity" value="{{ qty - 1 }}" class="qty-btn">−</button>
-            <span class="qty-num">{{ qty }}</span>
-            <button type="submit" name="quantity" value="{{ qty + 1 }}" class="qty-btn">+</button>
-          </form>
-        {% else %}
-          <form method="post" action="{{ url_for('cart_add', product_id=p.id) }}">
-            <button class="btn small">В корзину</button>
-          </form>
-        {% endif %}
+        <div class="qty-block" style="display: {{ 'inline-flex' if qty > 0 else 'none' }};">
+          <button type="button" class="qty-btn btn-minus">−</button>
+          <span class="qty-num">{{ qty }}</span>
+          <button type="button" class="qty-btn btn-plus">+</button>
+        </div>
+
+        <button type="button" class="btn small btn-add-to-cart" style="display: {{ 'none' if qty > 0 else 'inline-block' }};">В корзину</button>
 
         <form method="post" action="{{ url_for('buy_now', product_id=p.id) }}">
           <button class="btn small secondary">Купить</button>
@@ -41,4 +38,61 @@
   </div>
   {% endfor %}
 </div>
+
+<script>
+document.querySelectorAll('.product').forEach(function(card) {
+  var id = card.dataset.id;
+  var qtyBlock = card.querySelector('.qty-block');
+  var qtyNum = card.querySelector('.qty-num');
+  var btnMinus = card.querySelector('.btn-minus');
+  var btnPlus = card.querySelector('.btn-plus');
+  var btnAdd = card.querySelector('.btn-add-to-cart');
+
+  function updateQty(qty) {
+    if (qty <= 0) {
+      qtyBlock.style.display = 'none';
+      btnAdd.style.display = 'inline-block';
+      qtyNum.textContent = '0';
+    } else {
+      qtyBlock.style.display = 'inline-flex';
+      btnAdd.style.display = 'none';
+      qtyNum.textContent = qty;
+    }
+  }
+
+  function post(url, data) {
+    return fetch(url, {
+      method: 'POST',
+      headers: {'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded'},
+      body: data
+    }).then(r => r.json());
+  }
+
+  if (btnAdd) {
+    btnAdd.addEventListener('click', function() {
+      post('/cart/add/' + id, '').then(function(r) {
+        if (r.ok) updateQty(r.qty);
+      });
+    });
+  }
+
+  if (btnPlus) {
+    btnPlus.addEventListener('click', function() {
+      var q = parseInt(qtyNum.textContent) + 1;
+      post('/cart/set/' + id, 'quantity=' + q).then(function(r) {
+        if (r.ok) updateQty(r.qty);
+      });
+    });
+  }
+
+  if (btnMinus) {
+    btnMinus.addEventListener('click', function() {
+      var q = parseInt(qtyNum.textContent) - 1;
+      post('/cart/set/' + id, 'quantity=' + q).then(function(r) {
+        if (r.ok) updateQty(r.qty);
+      });
+    });
+  }
+});
+</script>
 {% endblock %}
