@@ -99,7 +99,7 @@ def repair():
         )
         db.session.add(order)
         db.session.commit()
-      send_telegram(f"🔧 <b>Новая заявка №{order.id}</b>\n"
+        send_telegram(f"🔧 <b>Новая заявка №{order.id}</b>\n"
                       f"Клиент: {order.customer_name}\n"
                       f"Телефон: {order.phone}\n"
                       f"Устройство: {order.device}\n"
