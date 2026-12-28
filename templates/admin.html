@@ -1,6 +1,7 @@
 ﻿{% extends "base.html" %}
 {% block content %}
 <h1>Админ-панель</h1>
+<p><a class="btn small" href="{{ url_for('admin_support') }}">Поддержка</a></p>
 <h2>Заявки на ремонт</h2>
 <table class="table">
   <tr><th>№</th><th>Клиент</th><th>Телефон</th><th>Устройство</th><th>Проблема</th><th>Статус</th><th>Цена</th></tr>
