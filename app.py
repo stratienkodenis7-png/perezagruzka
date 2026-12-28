@@ -168,7 +168,7 @@ def cart_set(product_id):
         else:
             db.session.add(CartItem(user_id=current_user.id, product_id=product_id, quantity=qty))
     db.session.commit()
-        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return {"ok": True, "qty": qty}
     return redirect(request.referrer or url_for("shop"))
 
@@ -184,6 +184,7 @@ def buy_now(product_id):
     db.session.add(CartItem(user_id=current_user.id, product_id=product_id, quantity=1))
     db.session.commit()
     return redirect(url_for("cart"))
+
 @app.route("/cart")
 @login_required
 def cart():
