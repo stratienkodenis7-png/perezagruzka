@@ -334,6 +334,55 @@ def service_worker():
     response.headers["Content-Type"] = "text/javascript"
     response.headers["Cache-Control"] = "no-cache"
     return response
+    @app.route("/support", methods=["GET", "POST"])
+@login_required
+def support():
+    if request.method == "POST":
+        text = request.form.get("text", "").strip()
+        if text:
+            db.session.add(SupportMessage(
+                user_id=current_user.id,
+                is_from_support=False,
+                text=text
+            ))
+            db.session.commit()
+            send_telegram(f"💬 <b>Сообщение в поддержку</b>\n"
+                          f"От: {current_user.username}\n"
+                          f"Текст: {text}")
+        return redirect(url_for("support"))
+
+    messages = SupportMessage.query.filter_by(user_id=current_user.id).order_by(SupportMessage.created_at).all()
+    return render_template("support.html", messages=messages)
+
+
+@app.route("/admin/support")
+@admin_required
+def admin_support():
+    users_ids = [r[0] for r in db.session.query(SupportMessage.user_id).distinct().all()]
+    users = User.query.filter(User.id.in_(users_ids)).all()
+    return render_template("admin_support.html", users=users)
+
+
+@app.route("/admin/support/<int:user_id>", methods=["GET", "POST"])
+@admin_required
+def admin_support_dialog(user_id):
+    user = db.session.get(User, user_id)
+    if not user:
+        return redirect(url_for("admin_support"))
+
+    if request.method == "POST":
+        text = request.form.get("text", "").strip()
+        if text:
+            db.session.add(SupportMessage(
+                user_id=user_id,
+                is_from_support=True,
+                text=text
+            ))
+            db.session.commit()
+        return redirect(url_for("admin_support_dialog", user_id=user_id))
+
+    messages = SupportMessage.query.filter_by(user_id=user_id).order_by(SupportMessage.created_at).all()
+    return render_template("admin_support_dialog.html", messages=messages, user=user)
 
 with app.app_context():
   
