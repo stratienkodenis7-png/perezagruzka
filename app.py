@@ -1,4 +1,23 @@
 ﻿import os
+import urllib.request
+import urllib.parse
+
+TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
+
+def send_telegram(message):
+    if not TELEGRAM_TOKEN or not TELEGRAM_CHAT_ID:
+        return
+    url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
+    data = urllib.parse.urlencode({
+        "chat_id": TELEGRAM_CHAT_ID,
+        "text": message,
+        "parse_mode": "HTML"
+    }).encode()
+    try:
+        urllib.request.urlopen(url, data=data, timeout=5)
+    except Exception as e:
+        print("Telegram error:", e)
 from functools import wraps
 from flask import (Flask, render_template, request, redirect,
                    url_for, flash, send_from_directory, current_app)
@@ -80,6 +99,11 @@ def repair():
         )
         db.session.add(order)
         db.session.commit()
+      send_telegram(f"🔧 <b>Новая заявка №{order.id}</b>\n"
+                      f"Клиент: {order.customer_name}\n"
+                      f"Телефон: {order.phone}\n"
+                      f"Устройство: {order.device}\n"
+                      f"Проблема: {order.problem}")
         flash(f"Заявка №{order.id} принята! Мы свяжемся с вами.", "success")
         return redirect(url_for("repair"))
     return render_template("repair.html")
@@ -154,6 +178,9 @@ def checkout():
         i.product.stock = max(0, i.product.stock - i.quantity)
         db.session.delete(i)
     db.session.commit()
+    send_telegram(f"🛒 <b>Новый заказ №{order.id}</b>\n"
+                  f"Сумма: {total} ₽\n"
+                  f"Адрес: {request.form.get('address', '')}")
     flash(f"Заказ №{order.id} оформлен!", "success")
     return redirect(url_for("shop"))
 
