@@ -267,9 +267,20 @@ def service_worker():
     response.headers["Cache-Control"] = "no-cache"
     return response
 
+
+@app.route("/tg-test")
+def tg_test():
+    import urllib.request, urllib.parse, json
+    if not TELEGRAM_TOKEN:
+        return "TOKEN EMPTY"
+    try:
+        url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/getMe"
+        with urllib.request.urlopen(url, timeout=10) as r:
+            return r.read().decode()
+    except Exception as e:
+        return f"ERROR: {e}"
+
+
 with app.app_context():
     db.create_all()
     seed_data()
-
-if __name__ == "__main__":
-    app.run(debug=True)
