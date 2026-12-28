@@ -19,10 +19,77 @@
   {% endfor %}
 </table>
 <p class="total"><b>Итого: {{ total }} ₽</b></p>
-<form method="post" action="{{ url_for('checkout') }}" class="form">
-  <label>Адрес доставки <input name="address" required></label>
-  <button class="btn" type="submit">Оформить заказ</button>
-</form>
+  <form method="post" action="{{ url_for('checkout') }}" class="form" id="checkout-form">
+    <h3>Способ получения</h3>
+    <label>
+      <input type="radio" name="delivery_method" value="pickup" checked onchange="toggleDelivery()"> Самовывоз
+    </label>
+    <label>
+      <input type="radio" name="delivery_method" value="delivery" onchange="toggleDelivery()"> Доставка
+    </label>
+
+    <div id="pickup-block">
+      <label>Пункт самовывоза
+        <select name="pickup_address">
+          <option value="г. Волгоград, Советский район, пр. Университетский, 51">г. Волгоград, Советский район, пр. Университетский, 51</option>
+          <option value="г. Волгоград, Центральный район, ул. Комсомольская, 10">г. Волгоград, Центральный район, ул. Комсомольская, 10</option>
+        </select>
+      </label>
+    </div>
+
+    <div id="delivery-block" style="display:none;">
+      <label>ФИО <input name="full_name"></label>
+      <label>Телефон <input name="phone" placeholder="+7..."></label>
+      <label>Адрес доставки <input name="address"></label>
+    </div>
+
+    <h3>Оплата</h3>
+    <label>
+      <input type="radio" name="payment_method" value="online" onchange="togglePayment()"> Онлайн
+    </label>
+    <label>
+      <input type="radio" name="payment_method" value="cash" checked onchange="togglePayment()"> При получении
+    </label>
+
+    <div id="cash-block">
+      <label>Наличные или карта
+        <select name="cash_payment" onchange="toggleChange()">
+          <option value="cash">Наличные</option>
+          <option value="card">Безнал (карта)</option>
+        </select>
+      </label>
+      <div id="change-block">
+        <label>
+          <input type="checkbox" name="need_change" value="1" onchange="toggleChangeInput()"> Нужна сдача
+        </label>
+        <label id="change-from-block" style="display:none;">С какой купюры
+          <input type="number" name="change_from" step="50" placeholder="например, 5000">
+        </label>
+      </div>
+    </div>
+
+    <button class="btn" type="submit">Оформить заказ</button>
+  </form>
+
+  <script>
+  function toggleDelivery() {
+    var pickup = document.querySelector('input[name="delivery_method"][value="pickup"]').checked;
+    document.getElementById('pickup-block').style.display = pickup ? 'block' : 'none';
+    document.getElementById('delivery-block').style.display = pickup ? 'none' : 'block';
+  }
+  function togglePayment() {
+    var online = document.querySelector('input[name="payment_method"][value="online"]').checked;
+    document.getElementById('cash-block').style.display = online ? 'none' : 'block';
+  }
+  function toggleChange() {
+    var isCash = document.querySelector('select[name="cash_payment"]').value === 'cash';
+    document.getElementById('change-block').style.display = isCash ? 'block' : 'none';
+  }
+  function toggleChangeInput() {
+    var checked = document.querySelector('input[name="need_change"]').checked;
+    document.getElementById('change-from-block').style.display = checked ? 'block' : 'none';
+  }
+  </script>
 {% else %}
 <p>Корзина пуста. <a href="{{ url_for('shop') }}">Перейти в магазин</a></p>
 {% endif %}
