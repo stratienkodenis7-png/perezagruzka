@@ -253,6 +253,8 @@ def checkout():
 
     flash(f"Заказ №{order.id} оформлен!", "success")
     return redirect(url_for("shop"))
+    
+@app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
         username = request.form["username"].strip()
