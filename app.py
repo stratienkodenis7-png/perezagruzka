@@ -335,7 +335,7 @@ def service_worker():
     response.headers["Cache-Control"] = "no-cache"
     return response
     
-    @app.route("/support", methods=["GET", "POST"])
+@app.route("/support", methods=["GET", "POST"])
 @login_required
 def support():
     if request.method == "POST":
