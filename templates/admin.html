@@ -61,14 +61,36 @@
 </table>
 <h2>Заказы</h2>
 <table class="table">
-  <tr><th>№</th><th>Пользователь</th><th>Сумма</th><th>Статус</th><th>Адрес</th></tr>
+  <tr>
+    <th>№</th>
+    <th>Пользователь</th>
+    <th>Сумма</th>
+    <th>Статус</th>
+    <th>Получение</th>
+    <th>Оплата</th>
+  </tr>
   {% for o in orders %}
   <tr>
     <td>{{ o.id }}</td>
     <td>{{ o.user_id }}</td>
     <td>{{ o.total }} ₽</td>
     <td>{{ o.status }}</td>
-    <td>{{ o.address }}</td>
+    <td>
+      {% if o.delivery_method == 'pickup' %}
+        Самовывоз: {{ o.pickup_address }}
+      {% else %}
+        Доставка: {{ o.address }}<br>
+        {{ o.full_name }}, {{ o.phone }}
+      {% endif %}
+    </td>
+    <td>
+      {% if o.payment_method == 'online' %}
+        Онлайн
+      {% else %}
+        При получении ({{ 'наличные' if o.cash_payment == 'cash' else 'карта' }})
+        {% if o.need_change and o.change_from %}, сдача с {{ o.change_from|int }} ₽{% endif %}
+      {% endif %}
+    </td>
   </tr>
   {% endfor %}
 </table>
