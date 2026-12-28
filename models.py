@@ -48,8 +48,21 @@ class Order(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"))
     total = db.Column(db.Float, default=0.0)
     status = db.Column(db.String(30), default="new")
-    address = db.Column(db.String(255))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    # Получение
+    delivery_method = db.Column(db.String(20), default="pickup")  # pickup / delivery
+    pickup_address = db.Column(db.String(255))                     # адрес самовывоза
+    address = db.Column(db.String(255))                            # адрес доставки
+    full_name = db.Column(db.String(120))                          # ФИО
+    phone = db.Column(db.String(20))                               # телефон
+
+    # Оплата
+    payment_method = db.Column(db.String(20), default="cash")     # online / cash / card
+    cash_payment = db.Column(db.String(20))                       # cash / card (при получении)
+    need_change = db.Column(db.Boolean, default=False)
+    change_from = db.Column(db.Float)                             # с какой купюры
+
     items = db.relationship("OrderItem", backref="order", lazy=True)
 
 class OrderItem(db.Model):
