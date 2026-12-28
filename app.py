@@ -334,6 +334,7 @@ def service_worker():
     response.headers["Content-Type"] = "text/javascript"
     response.headers["Cache-Control"] = "no-cache"
     return response
+    
     @app.route("/support", methods=["GET", "POST"])
 @login_required
 def support():
