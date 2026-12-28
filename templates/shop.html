@@ -14,9 +14,30 @@
     <p class="desc">{{ p.description }}</p>
     <p class="price">{{ p.price }} ₽</p>
     <p class="stock">В наличии: {{ p.stock }}</p>
-    <form method="post" action="{{ url_for('cart_add', product_id=p.id) }}">
-      <button class="btn small" {% if p.stock == 0 %}disabled{% endif %}>В корзину</button>
-    </form>
+
+    {% set qty = cart_qty.get(p.id, 0) %}
+
+    {% if p.stock > 0 %}
+      <div class="cart-controls">
+        {% if qty > 0 %}
+          <form method="post" action="{{ url_for('cart_set', product_id=p.id) }}" class="qty-form">
+            <button type="submit" name="quantity" value="{{ qty - 1 }}" class="qty-btn">−</button>
+            <span class="qty-num">{{ qty }}</span>
+            <button type="submit" name="quantity" value="{{ qty + 1 }}" class="qty-btn">+</button>
+          </form>
+        {% else %}
+          <form method="post" action="{{ url_for('cart_add', product_id=p.id) }}">
+            <button class="btn small">В корзину</button>
+          </form>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('buy_now', product_id=p.id) }}">
+          <button class="btn small secondary">Купить</button>
+        </form>
+      </div>
+    {% else %}
+      <button class="btn small" disabled>Нет в наличии</button>
+    {% endif %}
   </div>
   {% endfor %}
 </div>
