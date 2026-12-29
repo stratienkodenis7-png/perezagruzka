@@ -84,7 +84,7 @@ def seed_data():
         db.session.add_all(products)
     db.session.commit()
 
-@app.route("/")
+@app.route("/", methods=["GET", "HEAD"])
 def index():
     return render_template("index.html")
 
