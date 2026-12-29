@@ -293,11 +293,7 @@ def logout():
 @app.route("/admin")
 @admin_required
 def admin():
-    return render_template("admin.html",
-        repairs=RepairOrder.query.filter_by(archived=False).order_by(RepairOrder.id.desc()).all(),
-        archived=RepairOrder.query.filter_by(archived=True).order_by(RepairOrder.id.desc()).all(),
-        products=Product.query.all(),
-        orders=Order.query.order_by(Order.id.desc()).all())
+    return render_template("admin.html")
 
 @app.route("/admin/repair/<int:repair_id>/archive", methods=["POST"])
 @admin_required
@@ -488,3 +484,36 @@ def admin_order_unarchive(oid):
         order.archived = False
         db.session.commit()
     return redirect(url_for("admin"))
+    @app.route("/admin/repairs")
+@admin_required
+def admin_repairs():
+    return render_template("admin_repairs.html",
+        repairs=RepairOrder.query.filter_by(archived=False).order_by(RepairOrder.id.desc()).all())
+
+
+@app.route("/admin/repairs_archive")
+@admin_required
+def admin_repairs_archive():
+    return render_template("admin_repairs_archive.html",
+        archived=RepairOrder.query.filter_by(archived=True).order_by(RepairOrder.id.desc()).all())
+
+
+@app.route("/admin/orders")
+@admin_required
+def admin_orders():
+    return render_template("admin_orders.html",
+        orders=Order.query.filter_by(archived=False).order_by(Order.id.desc()).all())
+
+
+@app.route("/admin/orders_archive")
+@admin_required
+def admin_orders_archive():
+    return render_template("admin_orders_archive.html",
+        archived=Order.query.filter_by(archived=True).order_by(Order.id.desc()).all())
+
+
+@app.route("/admin/products")
+@admin_required
+def admin_products():
+    return render_template("admin_products.html",
+        products=Product.query.all())
