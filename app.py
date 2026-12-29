@@ -294,7 +294,8 @@ def logout():
 @admin_required
 def admin():
     return render_template("admin.html",
-        repairs=RepairOrder.query.order_by(RepairOrder.id.desc()).all(),
+        repairs=RepairOrder.query.filter_by(archived=False).order_by(RepairOrder.id.desc()).all(),
+        archived=RepairOrder.query.filter_by(archived=True).order_by(RepairOrder.id.desc()).all(),
         products=Product.query.all(),
         orders=Order.query.order_by(Order.id.desc()).all())
 
