@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Заказы магазина</h1>
+<p><a href="{{ url_for('admin') }}">← В админку</a></p>
+
+<table class="table">
+  <tr>
+    <th>№</th>
+    <th>Пользователь</th>
+    <th>Сумма</th>
+    <th>Получение</th>
+    <th>Оплата</th>
+    <th></th>
+  </tr>
+  {% for o in orders %}
+  <tr>
+    <td>{{ o.id }}</td>
+    <td>{{ o.user_id }}</td>
+    <td>{{ o.total }} ₽</td>
+    <td>
+      {% if o.delivery_method == 'pickup' %}
+        Самовывоз: {{ o.pickup_address }}
+      {% else %}
+        Доставка: {{ o.address }}<br>
+        {{ o.full_name }}, {{ o.phone }}
+      {% endif %}
+    </td>
+    <td>
+      {% if o.payment_method == 'online' %}
+        Онлайн
+      {% else %}
+        При получении ({{ 'наличные' if o.cash_payment == 'cash' else 'карта' }})
+        {% if o.need_change and o.change_from %}, сдача с {{ o.change_from|int }} ₽{% endif %}
+      {% endif %}
+    </td>
+    <td>
+      <form method="post" action="{{ url_for('admin_order_archive', oid=o.id) }}">
+        <button class="btn small">Выдано</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}
