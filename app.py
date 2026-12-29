@@ -567,17 +567,14 @@ def admin_clients():
 @app.route("/admin/staff", methods=["GET", "POST"])
 @admin_required
 def admin_staff():
-    if request.method == "POST":
-        uid = request.form.get("uid")
-        role = request.form.get("role")
-        user = User.query.get(uid)
-        if user and role in ("client", "master", "manager", "admin"):
-            user.role = role
-            db.session.commit()
-            flash("Роль обновлена", "success")
-        else:
-            flash("Ошибка: неверные данные", "error")
-        return redirect(url_for("admin_staff"))
-
-    users = User.query.filter(User.role.in_(["master", "manager", "admin"])).order_by(User.id).all()
-    return render_template("admin_staff.html", users=users)
+  if request.method == "POST":
+    uid = request.form.get("uid")
+    role = request.form.get("role")
+    user = User.query.get(uid)
+    if user and role in ("client", "master", "manager", "admin"):
+        user.role = role
+        db.session.commit()
+        flash("Роль обновлена", "success")
+    else:
+        flash("Ошибка: неверные данные", "error")
+    return redirect(url_for("admin_staff"))
