@@ -220,7 +220,7 @@ def checkout():
         pickup_address=request.form.get("pickup_address"),
         address=request.form.get("address"),
         full_name=request.form.get("full_name"),
-        phone=request.form.get("phone"),
+        phone=normalize_phone(request.form.get("phone")),
         payment_method=payment_method,
         cash_payment=request.form.get("cash_payment") if payment_method == "cash" else None,
         need_change=bool(request.form.get("need_change")),
