@@ -266,7 +266,7 @@ def register():
         else:
             user = User(username=username,
                 password_hash=generate_password_hash(password),
-                phone=request.form.get("phone", "").strip())
+                phone=normalize_phone(request.form.get("phone", "")),
             db.session.add(user)
             db.session.commit()
             login_user(user)
