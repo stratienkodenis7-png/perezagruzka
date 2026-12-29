@@ -485,12 +485,11 @@ def admin_order_unarchive(oid):
         db.session.commit()
     return redirect(url_for("admin"))
     
-    @app.route("/admin/repairs")
+@app.route("/admin/repairs")
 @admin_required
 def admin_repairs():
     return render_template("admin_repairs.html",
         repairs=RepairOrder.query.filter_by(archived=False).order_by(RepairOrder.id.desc()).all())
-
 
 @app.route("/admin/repairs_archive")
 @admin_required
