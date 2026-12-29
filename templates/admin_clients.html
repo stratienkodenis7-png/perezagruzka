@@ -17,7 +17,7 @@
     <td>{{ u.full_name or '—' }}</td>
     <td>{{ u.phone or '—' }}</td>
     <td>
-      <form method="post" action="{{ url_for('admin_staff_role', uid=u.id) }}" style="display:inline;">
+      <form method="post" action="{{ url_for('admin_staff', uid=u.id) }}" style="display:inline;">
         <select name="role">
           <option value="client" selected>Клиент</option>
           <option value="master">Мастер</option>
