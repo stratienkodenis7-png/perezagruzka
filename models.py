@@ -52,7 +52,8 @@ class Order(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"))
     total = db.Column(db.Float, default=0.0)
     status = db.Column(db.String(30), default="new")
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    archived = db.Column(db.Boolean, default=False)
+    address = db.Column(db.String(255))
 
     # Получение
     delivery_method = db.Column(db.String(20), default="pickup")  # pickup / delivery
