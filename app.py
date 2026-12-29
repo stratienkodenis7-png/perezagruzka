@@ -302,10 +302,34 @@ def admin():
 def admin_repair_status(rid):
     order = db.session.get(RepairOrder, rid)
     if order:
+        old_status = order.status
         order.status = request.form["status"]
         if request.form.get("price"):
             order.price = float(request.form["price"])
         db.session.commit()
+
+        if order.status == "done" and old_status != "done":
+            client = User.query.filter_by(phone=order.phone).first()
+            if client:
+                db.session.add(SupportMessage(
+                    user_id=client.id,
+                    is_from_support=True,
+                    text=f"✅ Ваша заявка №{order.id} готова! "
+                         f"Устройство: {order.device}. "
+                         f"Стоимость: {order.price} ₽. "
+                         f"Заберите по адресу: г. Волгоград, Советский район, пр. Университетский, 51 "
+                         f"или Центральный район, ул. Комсомольская, 10."
+                ))
+                db.session.commit()
+                send_telegram(f"✅ <b>Ваша заявка №{order.id} готова!</b>\n"
+                              f"Устройство: {order.device}\n"
+                              f"Стоимость: {order.price} ₽")
+
+            send_telegram(f"✅ <b>Заявка №{order.id} выполнена</b>\n"
+                          f"Клиент: {order.customer_name}\n"
+                          f"Устройство: {order.device}\n"
+                          f"Цена: {order.price} ₽")
+
     return redirect(url_for("admin"))
 
 @app.route("/admin/product/add", methods=["POST"])
