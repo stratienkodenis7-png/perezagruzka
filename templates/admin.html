@@ -3,6 +3,7 @@
 <h1>Админ-панель</h1>
 
 <div class="admin-menu">
+  <a class="btn" href="{{ url_for('admin_staff') }}">Сотрудники</a>
   <a class="btn" href="{{ url_for('admin_support') }}">Поддержка</a>
   <a class="btn" href="{{ url_for('admin_repairs') }}">Заявки на ремонт</a>
   <a class="btn secondary" href="{{ url_for('admin_repairs_archive') }}">Архив заявок</a>
