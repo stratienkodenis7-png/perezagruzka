@@ -22,6 +22,7 @@ class RepairOrder(db.Model):
     problem = db.Column(db.Text, nullable=False)
     status = db.Column(db.String(30), default="new")
     price = db.Column(db.Float, default=0.0)
+    archived = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 class Product(db.Model):
