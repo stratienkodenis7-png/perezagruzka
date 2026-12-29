@@ -63,7 +63,21 @@ def admin_required(f):
             return redirect(url_for("login"))
         return f(*args, **kwargs)
     return wrapper
-
+    
+def role_required(*roles):
+    def decorator(f):
+        @wraps(f)
+        def wrapper(*args, **kwargs):
+            if not current_user.is_authenticated:
+                flash("Требуется вход", "error")
+                return redirect(url_for("login"))
+            if current_user.role not in roles and not current_user.is_admin:
+                flash("Нет доступа", "error")
+                return redirect(url_for("index"))
+            return f(*args, **kwargs)
+        return wrapper
+    return decorator
+    
 def seed_data():
     if not User.query.filter_by(username="admin").first():
         db.session.add(User(username="admin",
