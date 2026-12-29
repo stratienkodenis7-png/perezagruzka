@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Архив заявок на ремонт</h1>
+<p><a href="{{ url_for('admin') }}">← В админку</a></p>
+
+<table class="table">
+  <tr><th>№</th><th>Клиент</th><th>Телефон</th><th>Устройство</th><th>Статус</th><th></th></tr>
+  {% for r in archived %}
+  <tr>
+    <td>{{ r.id }}</td>
+    <td>{{ r.customer_name }}</td>
+    <td>{{ r.phone }}</td>
+    <td>{{ r.device }}</td>
+    <td>{{ r.status }}</td>
+    <td>
+      <form method="post" action="{{ url_for('unarchive_repair', repair_id=r.id) }}">
+        <button class="btn small">Вернуть</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}
