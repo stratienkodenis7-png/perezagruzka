@@ -93,7 +93,7 @@ def repair():
     if request.method == "POST":
         order = RepairOrder(
             customer_name=request.form["customer_name"].strip(),
-            phone=request.form["phone"].strip(),
+            phone=normalize_phone(request.form["phone"]),
             device=request.form["device"].strip(),
             problem=request.form["problem"].strip(),
         )
