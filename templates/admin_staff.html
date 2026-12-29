@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Сотрудники</h1>
+<p><a href="{{ url_for('admin') }}">← В админку</a></p>
+
+<table class="table">
+  <tr><th>ID</th><th>Логин</th><th>Телефон</th><th>Имя</th><th>Роль</th><th></th></tr>
+  {% for u in users %}
+  <tr>
+    <td>{{ u.id }}</td>
+    <td>{{ u.username }}</td>
+    <td>{{ u.phone or '—' }}</td>
+    <td>{{ u.full_name or '—' }}</td>
+    <td>
+      <form method="post" action="{{ url_for('admin_staff_role', uid=u.id) }}" style="display:inline;">
+        <select name="role">
+          <option value="client" {% if u.role=='client' %}selected{% endif %}>Клиент</option>
+          <option value="master" {% if u.role=='master' %}selected{% endif %}>Мастер</option>
+          <option value="manager" {% if u.role=='manager' %}selected{% endif %}>Менеджер</option>
+          <option value="admin" {% if u.role=='admin' %}selected{% endif %}>Админ</option>
+        </select>
+        <button class="btn small">Сохранить</button>
+      </form>
+    </td>
+    <td></td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}
