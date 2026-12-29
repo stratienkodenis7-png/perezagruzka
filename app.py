@@ -484,6 +484,7 @@ def admin_order_unarchive(oid):
         order.archived = False
         db.session.commit()
     return redirect(url_for("admin"))
+    
     @app.route("/admin/repairs")
 @admin_required
 def admin_repairs():
