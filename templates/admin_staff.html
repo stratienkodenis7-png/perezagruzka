@@ -4,13 +4,13 @@
 <p><a href="{{ url_for('admin') }}">← В админку</a></p>
 
 <table class="table">
-  <tr><th>ID</th><th>Логин</th><th>Телефон</th><th>Имя</th><th>Роль</th><th></th></tr>
+  <tr><th>ID</th><th>Логин</th><th>ФИО</th><th>Телефон</th><th>Роль</th><th></th></tr>
   {% for u in users %}
   <tr>
     <td>{{ u.id }}</td>
     <td>{{ u.username }}</td>
-    <td>{{ u.phone or '—' }}</td>
     <td>{{ u.full_name or '—' }}</td>
+    <td>{{ u.phone or '—' }}</td>
     <td>
       <form method="post" action="{{ url_for('admin_staff_role', uid=u.id) }}" style="display:inline;">
         <select name="role">
@@ -22,7 +22,6 @@
         <button class="btn small">Сохранить</button>
       </form>
     </td>
-    <td></td>
   </tr>
   {% endfor %}
 </table>
