@@ -430,7 +430,9 @@ def admin_support_dialog(user_id):
     return render_template("admin_support_dialog.html", messages=messages, user=user)
 
 with app.app_context():
-  
+    db.session.execute(db.text("DROP TABLE IF EXISTS order_items CASCADE"))
+    db.session.execute(db.text("DROP TABLE IF EXISTS orders CASCADE"))
+    db.session.commit()
     db.create_all()
     seed_data()
 
