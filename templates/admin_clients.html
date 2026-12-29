@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Клиенты</h1>
+<p><a href="{{ url_for('admin') }}">← В админку</a></p>
+
+<form method="get" class="form inline">
+  <input name="q" value="{{ q }}" placeholder="Поиск по телефону или ФИО">
+  <button class="btn small">Найти</button>
+</form>
+
+<table class="table">
+  <tr><th>ID</th><th>Логин</th><th>ФИО</th><th>Телефон</th><th>Роль</th><th></th></tr>
+  {% for u in users %}
+  <tr>
+    <td>{{ u.id }}</td>
+    <td>{{ u.username }}</td>
+    <td>{{ u.full_name or '—' }}</td>
+    <td>{{ u.phone or '—' }}</td>
+    <td>
+      <form method="post" action="{{ url_for('admin_staff_role', uid=u.id) }}" style="display:inline;">
+        <select name="role">
+          <option value="client" selected>Клиент</option>
+          <option value="master">Мастер</option>
+          <option value="manager">Менеджер</option>
+          <option value="admin">Админ</option>
+        </select>
+        <button class="btn small">Сделать сотрудником</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}
