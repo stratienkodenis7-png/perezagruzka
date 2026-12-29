@@ -274,7 +274,6 @@ def register():
             login_user(user)
             return redirect(url_for("index"))
     return render_template("register.html")
-
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
