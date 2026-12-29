@@ -42,6 +42,47 @@
   </tr>
   {% endfor %}
 </table>
+<hr>
+<h3>Архив заявок</h3>
+
+{% if archived %}
+<table class="table table-sm">
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Клиент</th>
+            <th>Телефон</th>
+            <th>Устройство</th>
+            <th>Проблема</th>
+            <th>Статус</th>
+            <th>Цена</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in archived %}
+        <tr>
+            <td>{{ r.id }}</td>
+            <td>{{ r.customer_name }}</td>
+            <td>{{ r.phone }}</td>
+            <td>{{ r.device }}</td>
+            <td>{{ r.problem }}</td>
+            <td>{{ r.status }}</td>
+            <td>{{ r.price }} ₽</td>
+            <td>
+                <form method="post" action="{{ url_for('unarchive_repair', repair_id=r.id) }}" style="display:inline">
+                    <button type="submit" class="btn btn-sm btn-outline-primary">
+                        Вернуть из архива
+                    </button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="text-muted">Архив пуст.</p>
+{% endif %}
 <h2>Товары</h2>
 <form method="post" action="{{ url_for('admin_product_add') }}" class="form inline">
   <input name="name" placeholder="Название" required>
