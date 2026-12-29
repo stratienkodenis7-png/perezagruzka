@@ -299,6 +299,22 @@ def admin():
         products=Product.query.all(),
         orders=Order.query.order_by(Order.id.desc()).all())
 
+@app.route("/admin/repair/<int:repair_id>/archive", methods=["POST"])
+@admin_required
+def archive_repair(repair_id):
+    r = RepairOrder.query.get_or_404(repair_id)
+    r.archived = True
+    db.session.commit()
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/repair/<int:repair_id>/unarchive", methods=["POST"])
+@admin_required
+def unarchive_repair(repair_id):
+    r = RepairOrder.query.get_or_404(repair_id)
+    r.archived = False
+    db.session.commit()
+    return redirect(url_for("admin"))
 @app.route("/admin/repair/<int:rid>/status", methods=["POST"])
 @admin_required
 def admin_repair_status(rid):
