@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Заявки на ремонт</h1>
+<p><a href="{{ url_for('admin') }}">← В админку</a></p>
+
+<table class="table">
+  <tr><th>№</th><th>Клиент</th><th>Телефон</th><th>Устройство</th><th>Проблема</th><th>Статус</th><th>Цена</th></tr>
+  {% for r in repairs %}
+  <tr>
+    <td>{{ r.id }}</td>
+    <td>{{ r.customer_name }}</td>
+    <td>{{ r.phone }}</td>
+    <td>{{ r.device }}</td>
+    <td>{{ r.problem }}</td>
+    <td>
+      <form method="post" action="{{ url_for('admin_repair_status', rid=r.id) }}">
+        {% set status_labels = {'new':'Новая','in_progress':'В работе','waiting_parts':'Ожидает запчасти','done':'Готово','cancelled':'Отменена'} %}
+        <select name="status">
+          {% for s, label in status_labels.items() %}
+            <option value="{{ s }}" {% if r.status==s %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <input name="price" type="number" step="0.01" value="{{ r.price }}" style="width:80px">
+        <button class="btn small">OK</button>
+      </form>
+      <form method="post" action="{{ url_for('archive_repair', repair_id=r.id) }}" style="display:inline;">
+        <button class="btn small secondary">В архив</button>
+      </form>
+    </td>
+    <td>{{ r.price }} ₽</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}
