@@ -542,3 +542,20 @@ def staff():
         return redirect(url_for("admin_orders"))
     flash("Нет доступа к панели сотрудника", "error")
     return redirect(url_for("index"))
+
+@app.route("/admin/staff")
+@admin_required
+def admin_staff():
+    users = User.query.order_by(User.id).all()
+    return render_template("admin_staff.html", users=users)
+
+
+@app.route("/admin/staff/<int:uid>/role", methods=["POST"])
+@admin_required
+def admin_staff_role(uid):
+    user = db.session.get(User, uid)
+    if user:
+        user.role = request.form.get("role", "client")
+        db.session.commit()
+        flash(f"Роль пользователя {user.username} изменена на {user.role}", "success")
+    return redirect(url_for("admin_staff"))
