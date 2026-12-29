@@ -264,9 +264,12 @@ def register():
         elif len(password) < 6:
             flash("Пароль минимум 6 символов", "error")
         else:
-           user = User(username=username,
+            user = User(
+                username=username,
                 password_hash=generate_password_hash(password),
-                phone=normalize_phone(request.form.get("phone", "")))
+                phone=normalize_phone(request.form.get("phone", ""))
+            )
+            db.session.add(user)
             db.session.commit()
             login_user(user)
             return redirect(url_for("index"))
