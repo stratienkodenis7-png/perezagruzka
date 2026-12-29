@@ -309,7 +309,7 @@ def admin_repair_status(rid):
         db.session.commit()
 
         if order.status == "done" and old_status != "done":
-            client = User.query.filter_by(phone=order.phone).first()
+            client = User.query.filter_by(phone=normalize_phone(order.phone)).first()
             if client:
                 db.session.add(SupportMessage(
                     user_id=client.id,
