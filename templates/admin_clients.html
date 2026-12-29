@@ -17,15 +17,16 @@
     <td>{{ u.full_name or '—' }}</td>
     <td>{{ u.phone or '—' }}</td>
     <td>
-      <form method="post" action="{{ url_for('admin_staff', uid=u.id) }}" style="display:inline;">
-        <select name="role">
-          <option value="client" selected>Клиент</option>
-          <option value="master">Мастер</option>
-          <option value="manager">Менеджер</option>
-          <option value="admin">Админ</option>
-        </select>
-        <button class="btn small">Сделать сотрудником</button>
-      </form>
+     <form method="post" action="{{ url_for('admin_staff') }}" style="display:inline;">
+    <input type="hidden" name="uid" value="{{ u.id }}">
+    <select name="role">
+        <option value="client">Клиент</option>
+        <option value="master">Мастер</option>
+        <option value="manager">Менеджер</option>
+        <option value="admin">Админ</option>
+    </select>
+    <button class="btn small">Сделать сотрудником</button>
+</form>
     </td>
   </tr>
   {% endfor %}
