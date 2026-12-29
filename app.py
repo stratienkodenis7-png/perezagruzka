@@ -469,3 +469,22 @@ def admin_repair_unarchive(rid):
         order.archived = False
         db.session.commit()
     return redirect(url_for("admin"))
+
+@app.route("/admin/order/<int:oid>/archive", methods=["POST"])
+@admin_required
+def admin_order_archive(oid):
+    order = db.session.get(Order, oid)
+    if order:
+        order.archived = True
+        db.session.commit()
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/order/<int:oid>/unarchive", methods=["POST"])
+@admin_required
+def admin_order_unarchive(oid):
+    order = db.session.get(Order, oid)
+    if order:
+        order.archived = False
+        db.session.commit()
+    return redirect(url_for("admin"))
