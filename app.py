@@ -432,3 +432,23 @@ def normalize_phone(phone):
     if len(digits) == 11 and digits[0] == '7':
         return '+' + digits
     return phone.strip()
+
+
+@app.route("/admin/repair/<int:rid>/archive", methods=["POST"])
+@admin_required
+def admin_repair_archive(rid):
+    order = db.session.get(RepairOrder, rid)
+    if order:
+        order.archived = True
+        db.session.commit()
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/repair/<int:rid>/unarchive", methods=["POST"])
+@admin_required
+def admin_repair_unarchive(rid):
+    order = db.session.get(RepairOrder, rid)
+    if order:
+        order.archived = False
+        db.session.commit()
+    return redirect(url_for("admin"))
