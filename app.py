@@ -418,3 +418,16 @@ with app.app_context():
 
 if __name__ == "__main__":
     app.run(debug=True)
+
+
+def normalize_phone(phone):
+    if not phone:
+        return ""
+    digits = ''.join(filter(str.isdigit, phone))
+    if len(digits) == 11 and digits[0] == '8':
+        digits = '7' + digits[1:]
+    elif len(digits) == 10:
+        digits = '7' + digits
+    if len(digits) == 11 and digits[0] == '7':
+        return '+' + digits
+    return phone.strip()
