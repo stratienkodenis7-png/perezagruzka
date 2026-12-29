@@ -564,7 +564,7 @@ def admin_clients():
     return render_template("admin_clients.html", users=users, q=q)
 
 
-@app.route("/admin/staff")
+@app.route("/admin/staff", methods=["GET", "POST"])
 @admin_required
 def admin_staff():
     users = User.query.filter(User.role.in_(["master", "manager", "admin"])).order_by(User.id).all()
