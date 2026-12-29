@@ -555,7 +555,7 @@ def admin_clients():
             query = query.filter(User.phone.like(f"%{digits}%"))
         else:
             query = query.filter(
-                or_
+                or_(
                     User.full_name.ilike(f"%{q}%"),
                     User.username.ilike(f"%{q}%")
                 )
