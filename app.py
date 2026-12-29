@@ -25,6 +25,7 @@ from flask_login import (LoginManager, login_user, logout_user,
                          login_required, current_user)
 from werkzeug.security import generate_password_hash, check_password_hash
 from models import db, User, RepairOrder, Product, CartItem, Order, OrderItem, SupportMessage
+from sqlalchemy import or_
 
 app = Flask(__name__)
 
@@ -554,7 +555,7 @@ def admin_clients():
             query = query.filter(User.phone.like(f"%{digits}%"))
         else:
             query = query.filter(
-                db.or_(
+                or_
                     User.full_name.ilike(f"%{q}%"),
                     User.username.ilike(f"%{q}%")
                 )
