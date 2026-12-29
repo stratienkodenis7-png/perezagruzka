@@ -499,7 +499,7 @@ def admin_order_unarchive(oid):
     return redirect(url_for("admin"))
     
 @app.route("/admin/repairs")
-@admin_required
+@role_required("master", "admin")
 def admin_repairs():
     return render_template("admin_repairs.html",
         repairs=RepairOrder.query.filter_by(archived=False).order_by(RepairOrder.id.desc()).all())
@@ -512,7 +512,7 @@ def admin_repairs_archive():
 
 
 @app.route("/admin/orders")
-@admin_required
+@role_required("manager", "admin")
 def admin_orders():
     return render_template("admin_orders.html",
         orders=Order.query.filter_by(archived=False).order_by(Order.id.desc()).all())
@@ -530,3 +530,15 @@ def admin_orders_archive():
 def admin_products():
     return render_template("admin_products.html",
         products=Product.query.all())
+
+@app.route("/staff")
+@login_required
+def staff():
+    if current_user.is_admin:
+        return redirect(url_for("admin"))
+    if current_user.role == "master":
+        return redirect(url_for("admin_repairs"))
+    if current_user.role == "manager":
+        return redirect(url_for("admin_orders"))
+    flash("Нет доступа к панели сотрудника", "error")
+    return redirect(url_for("index"))
