@@ -4,7 +4,7 @@
 <p><a class="btn small" href="{{ url_for('admin_support') }}">Поддержка</a></p>
 <h2>Заявки на ремонт</h2>
 <table class="table">
-  <tr><th>№</th><th>Клиент</th><th>Телефон</th><th>Устройство</th><th>Проблема</th><th>Статус</th><th>Цена</th></tr>
+  <tr><th>№</th><th>Клиент</th><th>Телефон</th><th>Устройство</th><th>Проблема</th><th>Статус</th><th>Цена</th></tr><th></th>
   {% for r in repairs %}
   <tr>
     <td>{{ r.id }}</td>
@@ -31,6 +31,14 @@
       </form>
     </td>
     <td>{{ r.price }} ₽</td>
+    <td>
+    <form method="post" action="{{ url_for('archive_repair', repair_id=r.id) }}" style="display:inline">
+        <button type="submit" class="btn btn-sm btn-outline-secondary"
+                onclick="return confirm('Отправить заявку в архив?')">
+            В архив
+        </button>
+    </form>
+</td>
   </tr>
   {% endfor %}
 </table>
