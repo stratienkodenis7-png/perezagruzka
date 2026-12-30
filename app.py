@@ -27,6 +27,7 @@ from flask_login import (LoginManager, login_user, logout_user,
 from werkzeug.security import generate_password_hash, check_password_hash
 from models import db, User, RepairOrder, Product, CartItem, Order, OrderItem, SupportMessage
 from sqlalchemy import or_
+from datetime import datetime
 
 app = Flask(__name__)
 
@@ -375,6 +376,40 @@ def login():
 def logout():
     logout_user()
     session.pop("app_mode", None)
+    return redirect(url_for("index"))
+
+@app.route("/profile", methods=["GET", "POST"])
+@login_required
+def profile():
+    if request.method == "POST":
+        current_user.full_name = request.form.get("full_name", "").strip() or None
+        current_user.phone = normalize_phone(request.form.get("phone", ""))
+        birth = request.form.get("birth_date", "").strip()
+        if birth:
+            try:
+                current_user.birth_date = datetime.strptime(birth, "%Y-%m-%d").date()
+            except ValueError:
+                current_user.birth_date = None
+        else:
+            current_user.birth_date = None
+        current_user.avatar = request.form.get("avatar", "").strip() or None
+        db.session.commit()
+        flash("Профиль обновлён", "success")
+        return redirect(url_for("profile"))
+    return render_template("profile.html")
+
+@app.route("/profile/delete", methods=["POST"])
+@login_required
+def profile_delete():
+    uid = current_user.id
+    CartItem.query.filter_by(user_id=uid).delete()
+    SupportMessage.query.filter_by(user_id=uid).delete()
+    Order.query.filter_by(user_id=uid).update({Order.user_id: None})
+    db.session.delete(current_user._get_current_object())
+    db.session.commit()
+    logout_user()
+    session.pop("app_mode", None)
+    flash("Аккаунт удалён", "success")
     return redirect(url_for("index"))
 
 @app.route("/admin")
