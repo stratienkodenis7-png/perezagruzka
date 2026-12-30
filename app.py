@@ -172,13 +172,21 @@ def repair():
 
 @app.route("/repair/track", methods=["GET", "POST"])
 def repair_track():
-    order = None
+    orders = None
+    query = ""
     if request.method == "POST":
-        try:
-            order = db.session.get(RepairOrder, int(request.form["order_id"]))
-        except ValueError:
-            order = None
-    return render_template("repair_track.html", order=order)
+        query = request.form.get("query", "").strip()
+        if query:
+            digits = ''.join(filter(str.isdigit, query))
+            if digits and len(digits) <= 6:
+                order = db.session.get(RepairOrder, int(digits))
+                orders = [order] if order else []
+            elif digits:
+                norm = normalize_phone(digits)
+                orders = RepairOrder.query.filter_by(phone=norm).order_by(RepairOrder.id.desc()).all()
+            else:
+                orders = []
+    return render_template("repair_track.html", orders=orders, query=query)
 
 @app.route("/shop")
 def shop():
