@@ -19,4 +19,87 @@
         <p class="price staff-price">Сотрудник: {{ p.price_staff }} ₽</p>
       {% endif %}
     {% else %}
-      <p class="price">{{ p.price }}
+      <p class="price">{{ p.price }} ₽</p>
+    {% endif %}
+    <p class="stock">В наличии: {{ p.stock }}</p>
+
+    {% set qty = cart_qty.get(p.id, 0) %}
+
+    {% if p.stock > 0 %}
+      <div class="cart-controls">
+        <div class="qty-block" style="display: {{ 'inline-flex' if qty > 0 else 'none' }};">
+          <button type="button" class="qty-btn btn-minus">−</button>
+          <span class="qty-num">{{ qty }}</span>
+          <button type="button" class="qty-btn btn-plus">+</button>
+        </div>
+
+        <button type="button" class="btn small btn-add-to-cart" style="display: {{ 'none' if qty > 0 else 'inline-block' }};">В корзину</button>
+
+        <form method="post" action="{{ url_for('buy_now', product_id=p.id) }}">
+          <button class="btn small secondary">Купить</button>
+        </form>
+      </div>
+    {% else %}
+      <button class="btn small" disabled>Нет в наличии</button>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<script>
+document.querySelectorAll('.product').forEach(function(card) {
+  var id = card.dataset.id;
+  var qtyBlock = card.querySelector('.qty-block');
+  var qtyNum = card.querySelector('.qty-num');
+  var btnMinus = card.querySelector('.btn-minus');
+  var btnPlus = card.querySelector('.btn-plus');
+  var btnAdd = card.querySelector('.btn-add-to-cart');
+
+  function updateQty(qty) {
+    if (qty <= 0) {
+      qtyBlock.style.display = 'none';
+      btnAdd.style.display = 'inline-block';
+      qtyNum.textContent = '0';
+    } else {
+      qtyBlock.style.display = 'inline-flex';
+      btnAdd.style.display = 'none';
+      qtyNum.textContent = qty;
+    }
+  }
+
+  function post(url, data) {
+    return fetch(url, {
+      method: 'POST',
+      headers: {'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded'},
+      body: data
+    }).then(r => r.json());
+  }
+
+  if (btnAdd) {
+    btnAdd.addEventListener('click', function() {
+      post('/cart/add/' + id, '').then(function(r) {
+        if (r.ok) updateQty(r.qty);
+      });
+    });
+  }
+
+  if (btnPlus) {
+    btnPlus.addEventListener('click', function() {
+      var q = parseInt(qtyNum.textContent) + 1;
+      post('/cart/set/' + id, 'quantity=' + q).then(function(r) {
+        if (r.ok) updateQty(r.qty);
+      });
+    });
+  }
+
+  if (btnMinus) {
+    btnMinus.addEventListener('click', function() {
+      var q = parseInt(qtyNum.textContent) - 1;
+      post('/cart/set/' + id, 'quantity=' + q).then(function(r) {
+        if (r.ok) updateQty(r.qty);
+      });
+    });
+  }
+});
+</script>
+{% endblock %}
