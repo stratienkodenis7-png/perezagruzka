@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Перезагрузка — ремонт электроники{% endblock %}</title>
-  {% if not current_user.is_authenticated or request.path.startswith('/staff') or current_user.is_admin or current_user.role in ['master', 'manager'] %}
+  {% if request.path.startswith('/staff') or current_user.is_admin or (current_user.is_authenticated and current_user.role in ['master', 'manager', 'admin', 'owner']) %}
   <link rel="manifest" href="/static/manifest-staff.json">
   {% else %}
   <link rel="manifest" href="/static/manifest.json">
@@ -29,7 +29,11 @@
     <a href="{{ url_for('support') }}">Поддержка</a>
     {% if current_user.is_authenticated %}
       <a href="{{ url_for('cart') }}">Корзина</a>
-      {% if current_user.is_admin %}<a href="{{ url_for('admin') }}">Админка</a>{% endif %}
+      {% if current_user.is_admin or current_user.role in ['admin', 'owner'] %}
+        <a href="{{ url_for('admin') }}">Админка</a>
+      {% elif current_user.role in ['master', 'manager'] %}
+        <a href="{{ url_for('staff') }}">Панель сотрудника</a>
+      {% endif %}
       <span class="user">👤 {{ current_user.username }}</span>
       <a href="{{ url_for('logout') }}">Выйти</a>
     {% else %}
