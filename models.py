@@ -10,7 +10,7 @@ class User(UserMixin, db.Model):
     username = db.Column(db.String(80), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     is_admin = db.Column(db.Boolean, default=False)
-    role = db.Column(db.String(20), default="client")
+    role = db.Column(db.String(20), default="client")  # client / master / manager / admin / owner
     phone = db.Column(db.String(20))
     full_name = db.Column(db.String(120))
     birth_date = db.Column(db.Date)
@@ -37,6 +37,7 @@ class Product(db.Model):
     category = db.Column(db.String(60))
     description = db.Column(db.Text)
     price = db.Column(db.Float, nullable=False)
+    price_staff = db.Column(db.Float)
     stock = db.Column(db.Integer, default=0)
     image_url = db.Column(db.String(255))
 
@@ -56,18 +57,16 @@ class Order(db.Model):
     status = db.Column(db.String(30), default="new")
     archived = db.Column(db.Boolean, default=False)
 
-    # Получение
-    delivery_method = db.Column(db.String(20), default="pickup")  # pickup / delivery
-    pickup_address = db.Column(db.String(255))                     # адрес самовывоза
-    address = db.Column(db.String(255))                            # адрес доставки
-    full_name = db.Column(db.String(120))                          # ФИО
-    phone = db.Column(db.String(20))                               # телефон
+    delivery_method = db.Column(db.String(20), default="pickup")
+    pickup_address = db.Column(db.String(255))
+    address = db.Column(db.String(255))
+    full_name = db.Column(db.String(120))
+    phone = db.Column(db.String(20))
 
-    # Оплата
-    payment_method = db.Column(db.String(20), default="cash")     # online / cash / card
-    cash_payment = db.Column(db.String(20))                       # cash / card (при получении)
+    payment_method = db.Column(db.String(20), default="cash")
+    cash_payment = db.Column(db.String(20))
     need_change = db.Column(db.Boolean, default=False)
-    change_from = db.Column(db.Float)                             # с какой купюры
+    change_from = db.Column(db.Float)
 
     last_status_by = db.Column(db.String(80))
 
