@@ -568,6 +568,17 @@ def admin_staff():
 
 with app.app_context():
     db.create_all()
+    from sqlalchemy import text
+    try:
+        db.session.execute(text("ALTER TABLE repair_orders ADD COLUMN last_status_by VARCHAR(80)"))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+    try:
+        db.session.execute(text("ALTER TABLE orders ADD COLUMN last_status_by VARCHAR(80)"))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
     seed_data()
 
 if __name__ == "__main__":
