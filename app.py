@@ -341,25 +341,27 @@ def register():
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    app_mode = request.args.get("app") or request.form.get("app") or ""
     if request.method == "POST":
         user = User.query.filter_by(username=request.form["username"].strip()).first()
         if user and check_password_hash(user.password_hash, request.form["password"]):
             if user.is_blocked:
                 flash("Ваша учётка заблокирована. Обратитесь в поддержку.", "error")
-                return render_template("login.html")
-            in_staff_area = request.path.startswith("/staff")
-            if in_staff_area:
+                return render_template("login.html", app_mode=app_mode)
+            if app_mode == "staff":
                 if user.role == "client" and not user.is_admin:
                     flash("У вас нет доступа. Установите клиентское приложение «Перезагрузка».", "error")
-                    return render_template("login.html")
+                    return render_template("login.html", app_mode=app_mode)
             else:
                 if user.is_admin or user.role in ("master", "manager", "admin", "owner"):
                     flash("Это учётка сотрудника, используйте приложение «Сотрудник».", "error")
-                    return render_template("login.html")
+                    return render_template("login.html", app_mode=app_mode)
             login_user(user)
+            if app_mode == "staff":
+                return redirect(url_for("staff"))
             return redirect(request.args.get("next") or url_for("index"))
         flash("Неверный логин или пароль", "error")
-    return render_template("login.html")
+    return render_template("login.html", app_mode=app_mode)
 
 @app.route("/logout")
 @login_required
@@ -668,7 +670,7 @@ with app.app_context():
         "ALTER TABLE users ADD COLUMN is_blocked BOOLEAN DEFAULT FALSE",
     ]:
         try:
-            db.session.execute(text(sql))
+            db.session.execute(sql)
             db.session.commit()
         except Exception:
             db.session.rollback()
