@@ -1,6 +1,7 @@
 import os
 import urllib.request
 import urllib.parse
+import uuid
 
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
@@ -392,7 +393,17 @@ def profile():
                 current_user.birth_date = None
         else:
             current_user.birth_date = None
-        current_user.avatar = request.form.get("avatar", "").strip() or None
+
+        file = request.files.get("avatar_file")
+        if file and file.filename:
+            ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else "png"
+            if ext in ("png", "jpg", "jpeg", "gif", "webp"):
+                fname = f"{current_user.id}_{uuid.uuid4().hex[:8]}.{ext}"
+                folder = os.path.join(app.static_folder, "avatars")
+                os.makedirs(folder, exist_ok=True)
+                file.save(os.path.join(folder, fname))
+                current_user.avatar = f"/static/avatars/{fname}"
+
         db.session.commit()
         flash("Профиль обновлён", "success")
         return redirect(url_for("profile"))
