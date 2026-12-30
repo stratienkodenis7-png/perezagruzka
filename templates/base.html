@@ -29,6 +29,7 @@
     <a href="{{ url_for('support') }}">Поддержка</a>
     {% if current_user.is_authenticated %}
       <a href="{{ url_for('cart') }}">Корзина</a>
+      <a href="{{ url_for('profile') }}">Профиль</a>
       {% if current_user.is_admin or current_user.role in ['admin', 'owner'] %}
         <a href="{{ url_for('admin') }}">Админка</a>
       {% elif current_user.role in ['master', 'manager'] %}
