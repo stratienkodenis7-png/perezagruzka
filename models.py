@@ -1,4 +1,4 @@
-﻿from flask_sqlalchemy import SQLAlchemy
+from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
 from datetime import datetime
 
@@ -27,6 +27,7 @@ class RepairOrder(db.Model):
     status = db.Column(db.String(30), default="new")
     price = db.Column(db.Float, default=0.0)
     archived = db.Column(db.Boolean, default=False)
+    last_status_by = db.Column(db.String(80))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 class Product(db.Model):
@@ -54,7 +55,6 @@ class Order(db.Model):
     total = db.Column(db.Float, default=0.0)
     status = db.Column(db.String(30), default="new")
     archived = db.Column(db.Boolean, default=False)
-    address = db.Column(db.String(255))
 
     # Получение
     delivery_method = db.Column(db.String(20), default="pickup")  # pickup / delivery
@@ -68,6 +68,8 @@ class Order(db.Model):
     cash_payment = db.Column(db.String(20))                       # cash / card (при получении)
     need_change = db.Column(db.Boolean, default=False)
     change_from = db.Column(db.Float)                             # с какой купюры
+
+    last_status_by = db.Column(db.String(80))
 
     items = db.relationship("OrderItem", backref="order", lazy=True)
 
