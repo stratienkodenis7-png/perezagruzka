@@ -322,23 +322,25 @@ def admin():
     return render_template("admin.html")
 
 @app.route("/admin/repair/<int:repair_id>/archive", methods=["POST"])
-@admin_required
+@role_required("master", "manager", "admin")
 def archive_repair(repair_id):
-    r = RepairOrder.query.get_or_404(repair_id)
-    r.archived = True
-    db.session.commit()
-    return redirect(url_for("admin"))
+    r = db.session.get(RepairOrder, repair_id)
+    if r:
+        r.archived = True
+        db.session.commit()
+    return redirect(request.referrer or url_for("admin"))
 
 @app.route("/admin/repair/<int:repair_id>/unarchive", methods=["POST"])
-@admin_required
+@role_required("master", "manager", "admin")
 def unarchive_repair(repair_id):
-    r = RepairOrder.query.get_or_404(repair_id)
-    r.archived = False
-    db.session.commit()
-    return redirect(url_for("admin"))
+    r = db.session.get(RepairOrder, repair_id)
+    if r:
+        r.archived = False
+        db.session.commit()
+    return redirect(request.referrer or url_for("admin"))
 
 @app.route("/admin/repair/<int:rid>/status", methods=["POST"])
-@admin_required
+@role_required("master", "manager", "admin")
 def admin_repair_status(rid):
     order = db.session.get(RepairOrder, rid)
     if order:
@@ -346,6 +348,7 @@ def admin_repair_status(rid):
         order.status = request.form["status"]
         if request.form.get("price"):
             order.price = float(request.form["price"])
+        order.last_status_by = current_user.username
         db.session.commit()
 
         if order.status == "done" and old_status != "done":
@@ -370,7 +373,7 @@ def admin_repair_status(rid):
                           f"Устройство: {order.device}\n"
                           f"Цена: {order.price} ₽")
 
-    return redirect(url_for("admin"))
+    return redirect(request.referrer or url_for("admin_repairs"))
 
 @app.route("/admin/product/add", methods=["POST"])
 @admin_required
@@ -422,14 +425,14 @@ def support():
     return render_template("support.html", messages=messages)
 
 @app.route("/admin/support")
-@admin_required
+@role_required("manager", "admin")
 def admin_support():
     users_ids = [r[0] for r in db.session.query(SupportMessage.user_id).distinct().all()]
     users = User.query.filter(User.id.in_(users_ids)).all()
     return render_template("admin_support.html", users=users)
 
 @app.route("/admin/support/<int:user_id>", methods=["GET", "POST"])
-@admin_required
+@role_required("manager", "admin")
 def admin_support_dialog(user_id):
     user = db.session.get(User, user_id)
     if not user:
@@ -450,31 +453,43 @@ def admin_support_dialog(user_id):
     return render_template("admin_support_dialog.html", messages=messages, user=user)
 
 @app.route("/admin/order/<int:oid>/archive", methods=["POST"])
-@admin_required
+@role_required("manager", "admin")
 def admin_order_archive(oid):
     order = db.session.get(Order, oid)
     if order:
         order.archived = True
         db.session.commit()
-    return redirect(url_for("admin"))
+    return redirect(request.referrer or url_for("admin_orders"))
 
 @app.route("/admin/order/<int:oid>/unarchive", methods=["POST"])
-@admin_required
+@role_required("manager", "admin")
 def admin_order_unarchive(oid):
     order = db.session.get(Order, oid)
     if order:
         order.archived = False
         db.session.commit()
-    return redirect(url_for("admin"))
+    return redirect(request.referrer or url_for("admin_orders"))
+
+@app.route("/admin/order/<int:oid>/status", methods=["POST"])
+@role_required("manager", "admin")
+def admin_order_status(oid):
+    order = db.session.get(Order, oid)
+    if order:
+        order.status = request.form["status"]
+        if request.form.get("total"):
+            order.total = float(request.form["total"])
+        order.last_status_by = current_user.username
+        db.session.commit()
+    return redirect(request.referrer or url_for("admin_orders"))
 
 @app.route("/admin/repairs")
-@role_required("master", "admin")
+@role_required("master", "manager", "admin")
 def admin_repairs():
     return render_template("admin_repairs.html",
         repairs=RepairOrder.query.filter_by(archived=False).order_by(RepairOrder.id.desc()).all())
 
 @app.route("/admin/repairs_archive")
-@admin_required
+@role_required("master", "admin")
 def admin_repairs_archive():
     return render_template("admin_repairs_archive.html",
         archived=RepairOrder.query.filter_by(archived=True).order_by(RepairOrder.id.desc()).all())
@@ -486,7 +501,7 @@ def admin_orders():
         orders=Order.query.filter_by(archived=False).order_by(Order.id.desc()).all())
 
 @app.route("/admin/orders_archive")
-@admin_required
+@role_required("manager", "admin")
 def admin_orders_archive():
     return render_template("admin_orders_archive.html",
         archived=Order.query.filter_by(archived=True).order_by(Order.id.desc()).all())
@@ -534,11 +549,9 @@ def admin_staff():
     if request.method == "POST":
         uid = request.form.get("uid")
         role = request.form.get("role")
-        print("STAFF POST:", uid, role)
         try:
             user = db.session.get(User, int(uid)) if uid else None
-        except Exception as e:
-            print("STAFF POST error:", e)
+        except Exception:
             user = None
         if user and role in ("client", "master", "manager", "admin"):
             user.role = role
