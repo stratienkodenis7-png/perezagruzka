@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Панель менеджера</h1>
+<p><a href="{{ url_for('staff') }}">← Назад</a></p>
+
+<div class="buttons">
+  <a class="btn" href="{{ url_for('admin_orders') }}">Заказы магазина</a>
+  <a class="btn" href="{{ url_for('admin_orders_archive') }}">Архив заказов</a>
+  <a class="btn" href="{{ url_for('admin_repairs') }}">Заявки на ремонт</a>
+  <a class="btn" href="{{ url_for('admin_repairs_archive') }}">Архив ремонта</a>
+  <a class="btn" href="{{ url_for('admin_support') }}">Поддержка с клиентами</a>
+</div>
+{% endblock %}
