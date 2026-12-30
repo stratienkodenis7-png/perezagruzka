@@ -37,7 +37,7 @@
       <span class="user">👤 {{ current_user.username }}</span>
       <a href="{{ url_for('logout') }}">Выйти</a>
     {% else %}
-      <a href="{{ url_for('login') }}">Вход</a>
+      <a href="{{ url_for('login', app='staff') if request.path.startswith('/staff') else url_for('login') }}">Вход</a>
       <a href="{{ url_for('register') }}">Регистрация</a>
     {% endif %}
   </nav>
