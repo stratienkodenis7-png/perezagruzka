@@ -55,11 +55,32 @@ login_manager.login_view = "login"
 def load_user(user_id):
     return db.session.get(User, int(user_id))
 
+def is_owner(user=None):
+    u = user or current_user
+    return u.is_authenticated and u.role == "owner"
+
+def is_admin_or_owner(user=None):
+    u = user or current_user
+    return u.is_authenticated and (u.is_admin or u.role in ("admin", "owner"))
+
+def is_staff(user=None):
+    u = user or current_user
+    return u.is_authenticated and (u.is_admin or u.role in ("master", "manager", "admin", "owner"))
+
 def admin_required(f):
     @wraps(f)
     def wrapper(*args, **kwargs):
-        if not current_user.is_authenticated or not current_user.is_admin:
+        if not is_admin_or_owner():
             flash("Требуется доступ администратора", "error")
+            return redirect(url_for("login"))
+        return f(*args, **kwargs)
+    return wrapper
+
+def owner_required(f):
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if not is_owner():
+            flash("Требуется доступ управляющего", "error")
             return redirect(url_for("login"))
         return f(*args, **kwargs)
     return wrapper
@@ -71,7 +92,7 @@ def role_required(*roles):
             if not current_user.is_authenticated:
                 flash("Требуется вход", "error")
                 return redirect(url_for("login"))
-            if current_user.role not in roles and not current_user.is_admin:
+            if current_user.role not in roles and not current_user.is_admin and current_user.role != "owner":
                 flash("Нет доступа", "error")
                 return redirect(url_for("index"))
             return f(*args, **kwargs)
@@ -81,18 +102,23 @@ def role_required(*roles):
 def seed_data():
     if not User.query.filter_by(username="admin").first():
         db.session.add(User(username="admin",
-            password_hash=generate_password_hash("admin123"), is_admin=True))
+            password_hash=generate_password_hash("admin123"),
+            is_admin=True, role="admin"))
+    if not User.query.filter_by(username="owner").first():
+        db.session.add(User(username="owner",
+            password_hash=generate_password_hash("owner123"),
+            is_admin=False, role="owner"))
     if Product.query.count() == 0:
         products = [
-            Product(name="Чехол силиконовый iPhone 15", category="Чехлы", price=990, stock=50,
+            Product(name="Чехол силиконовый iPhone 15", category="Чехлы", price=990, price_staff=790, stock=50,
                     description="Мягкий силиконовый чехол с защитой камеры"),
-            Product(name="Защитное стекло Samsung A54", category="Стёкла", price=490, stock=100,
+            Product(name="Защитное стекло Samsung A54", category="Стёкла", price=490, price_staff=390, stock=100,
                     description="Закалённое стекло 9H"),
-            Product(name="Кабель USB-C 2м", category="Кабели", price=690, stock=40,
+            Product(name="Кабель USB-C 2м", category="Кабели", price=690, price_staff=550, stock=40,
                     description="Быстрая зарядка 60W"),
-            Product(name="Power Bank 20000mAh", category="Питание", price=2490, stock=15,
+            Product(name="Power Bank 20000mAh", category="Питание", price=2490, price_staff=1990, stock=15,
                     description="Два порта USB, быстрая зарядка"),
-            Product(name="Наушники TWS", category="Аудио", price=3490, stock=20,
+            Product(name="Наушники TWS", category="Аудио", price=3490, price_staff=2790, stock=20,
                     description="Bluetooth 5.3, шумоподавление"),
         ]
         db.session.add_all(products)
@@ -110,13 +136,23 @@ def normalize_phone(phone):
         return '+' + digits
     return phone.strip()
 
+def product_price_for(product, user=None):
+    u = user or current_user
+    if is_staff(u) and product.price_staff is not None:
+        return product.price_staff
+    return product.price
+
 @app.route("/", methods=["GET", "HEAD"])
 def index():
     return render_template("index.html")
 
 @app.route("/repair", methods=["GET", "POST"])
+@login_required
 def repair():
     if request.method == "POST":
+        if not (current_user.is_admin or current_user.role in ("admin", "owner")):
+            flash("Создавать заявки на ремонт может только администратор или управляющий", "error")
+            return redirect(url_for("repair"))
         order = RepairOrder(
             customer_name=request.form["customer_name"].strip(),
             phone=normalize_phone(request.form["phone"]),
@@ -159,7 +195,8 @@ def shop():
             cart_qty[item.product_id] = item.quantity
 
     return render_template("shop.html", products=products,
-                           categories=categories, cart_qty=cart_qty)
+                           categories=categories, cart_qty=cart_qty,
+                           staff=is_staff())
 
 @app.route("/cart/add/<int:product_id>", methods=["POST"])
 @login_required
@@ -214,8 +251,10 @@ def buy_now(product_id):
 @login_required
 def cart():
     items = CartItem.query.filter_by(user_id=current_user.id).all()
-    total = sum(i.product.price * i.quantity for i in items)
-    return render_template("cart.html", items=items, total=total)
+    total = sum(product_price_for(i.product) * i.quantity for i in items)
+    return render_template("cart.html", items=items, total=total,
+                           staff=is_staff(),
+                           price_for=lambda p: product_price_for(p))
 
 @app.route("/cart/remove/<int:item_id>", methods=["POST"])
 @login_required
@@ -234,7 +273,7 @@ def checkout():
         flash("Корзина пуста", "error")
         return redirect(url_for("cart"))
 
-    total = sum(i.product.price * i.quantity for i in items)
+    total = sum(product_price_for(i.product) * i.quantity for i in items)
     delivery_method = request.form.get("delivery_method", "pickup")
     payment_method = request.form.get("payment_method", "cash")
 
@@ -256,7 +295,7 @@ def checkout():
 
     for i in items:
         db.session.add(OrderItem(order_id=order.id, product_id=i.product_id,
-                                 quantity=i.quantity, price=i.product.price))
+                                 quantity=i.quantity, price=product_price_for(i.product)))
         i.product.stock = max(0, i.product.stock - i.quantity)
         db.session.delete(i)
 
@@ -305,6 +344,15 @@ def login():
     if request.method == "POST":
         user = User.query.filter_by(username=request.form["username"].strip()).first()
         if user and check_password_hash(user.password_hash, request.form["password"]):
+            in_staff_area = request.path.startswith("/staff")
+            if in_staff_area:
+                if user.role == "client" and not user.is_admin:
+                    flash("У вас нет доступа. Установите клиентское приложение «Перезагрузка».", "error")
+                    return render_template("login.html")
+            else:
+                if user.is_admin or user.role in ("master", "manager", "admin", "owner"):
+                    flash("Это учётка сотрудника, используйте приложение «Сотрудник».", "error")
+                    return render_template("login.html")
             login_user(user)
             return redirect(request.args.get("next") or url_for("index"))
         flash("Неверный логин или пароль", "error")
@@ -322,7 +370,7 @@ def admin():
     return render_template("admin.html")
 
 @app.route("/admin/repair/<int:repair_id>/archive", methods=["POST"])
-@role_required("master", "manager", "admin")
+@role_required("master", "manager", "admin", "owner")
 def archive_repair(repair_id):
     r = db.session.get(RepairOrder, repair_id)
     if r:
@@ -331,7 +379,7 @@ def archive_repair(repair_id):
     return redirect(request.referrer or url_for("admin"))
 
 @app.route("/admin/repair/<int:repair_id>/unarchive", methods=["POST"])
-@role_required("master", "manager", "admin")
+@role_required("master", "manager", "admin", "owner")
 def unarchive_repair(repair_id):
     r = db.session.get(RepairOrder, repair_id)
     if r:
@@ -340,7 +388,7 @@ def unarchive_repair(repair_id):
     return redirect(request.referrer or url_for("admin"))
 
 @app.route("/admin/repair/<int:rid>/status", methods=["POST"])
-@role_required("master", "manager", "admin")
+@role_required("master", "manager", "admin", "owner")
 def admin_repair_status(rid):
     order = db.session.get(RepairOrder, rid)
     if order:
@@ -378,11 +426,16 @@ def admin_repair_status(rid):
 @app.route("/admin/product/add", methods=["POST"])
 @admin_required
 def admin_product_add():
+    # сотрудническую цену может задать только управляющий
+    price_staff = None
+    if is_owner() and request.form.get("price_staff"):
+        price_staff = float(request.form["price_staff"])
     db.session.add(Product(
         name=request.form["name"],
         category=request.form.get("category", ""),
         description=request.form.get("description", ""),
         price=float(request.form["price"]),
+        price_staff=price_staff,
         stock=int(request.form["stock"]),
     ))
     db.session.commit()
@@ -425,14 +478,14 @@ def support():
     return render_template("support.html", messages=messages)
 
 @app.route("/admin/support")
-@role_required("manager", "admin")
+@role_required("manager", "admin", "owner")
 def admin_support():
     users_ids = [r[0] for r in db.session.query(SupportMessage.user_id).distinct().all()]
     users = User.query.filter(User.id.in_(users_ids)).all()
     return render_template("admin_support.html", users=users)
 
 @app.route("/admin/support/<int:user_id>", methods=["GET", "POST"])
-@role_required("manager", "admin")
+@role_required("manager", "admin", "owner")
 def admin_support_dialog(user_id):
     user = db.session.get(User, user_id)
     if not user:
@@ -453,7 +506,7 @@ def admin_support_dialog(user_id):
     return render_template("admin_support_dialog.html", messages=messages, user=user)
 
 @app.route("/admin/order/<int:oid>/archive", methods=["POST"])
-@role_required("manager", "admin")
+@role_required("manager", "admin", "owner")
 def admin_order_archive(oid):
     order = db.session.get(Order, oid)
     if order:
@@ -462,7 +515,7 @@ def admin_order_archive(oid):
     return redirect(request.referrer or url_for("admin_orders"))
 
 @app.route("/admin/order/<int:oid>/unarchive", methods=["POST"])
-@role_required("manager", "admin")
+@role_required("manager", "admin", "owner")
 def admin_order_unarchive(oid):
     order = db.session.get(Order, oid)
     if order:
@@ -471,7 +524,7 @@ def admin_order_unarchive(oid):
     return redirect(request.referrer or url_for("admin_orders"))
 
 @app.route("/admin/order/<int:oid>/status", methods=["POST"])
-@role_required("manager", "admin")
+@role_required("manager", "admin", "owner")
 def admin_order_status(oid):
     order = db.session.get(Order, oid)
     if order:
@@ -483,25 +536,25 @@ def admin_order_status(oid):
     return redirect(request.referrer or url_for("admin_orders"))
 
 @app.route("/admin/repairs")
-@role_required("master", "manager", "admin")
+@role_required("master", "manager", "admin", "owner")
 def admin_repairs():
     return render_template("admin_repairs.html",
         repairs=RepairOrder.query.filter_by(archived=False).order_by(RepairOrder.id.desc()).all())
 
 @app.route("/admin/repairs_archive")
-@role_required("master", "admin")
+@role_required("master", "admin", "owner")
 def admin_repairs_archive():
     return render_template("admin_repairs_archive.html",
         archived=RepairOrder.query.filter_by(archived=True).order_by(RepairOrder.id.desc()).all())
 
 @app.route("/admin/orders")
-@role_required("manager", "admin")
+@role_required("manager", "admin", "owner")
 def admin_orders():
     return render_template("admin_orders.html",
         orders=Order.query.filter_by(archived=False).order_by(Order.id.desc()).all())
 
 @app.route("/admin/orders_archive")
-@role_required("manager", "admin")
+@role_required("manager", "admin", "owner")
 def admin_orders_archive():
     return render_template("admin_orders_archive.html",
         archived=Order.query.filter_by(archived=True).order_by(Order.id.desc()).all())
@@ -510,13 +563,13 @@ def admin_orders_archive():
 @admin_required
 def admin_products():
     return render_template("admin_products.html",
-        products=Product.query.all())
+        products=Product.query.all(), is_owner=is_owner())
 
 @app.route("/staff")
 def staff():
     if not current_user.is_authenticated:
         return render_template("staff.html")
-    if current_user.is_admin:
+    if current_user.is_admin or current_user.role in ("admin", "owner"):
         return render_template("admin.html")
     if current_user.role == "master":
         return render_template("admin_repairs.html",
@@ -524,8 +577,8 @@ def staff():
     if current_user.role == "manager":
         return render_template("admin_orders.html",
             orders=Order.query.filter_by(archived=False).order_by(Order.id.desc()).all())
-    flash("Нет доступа к панели сотрудника", "error")
-    return redirect(url_for("index"))
+    flash("У вас нет доступа. Установите клиентское приложение «Перезагрузка».", "error")
+    return render_template("staff.html")
 
 @app.route("/admin/clients")
 @admin_required
@@ -550,13 +603,16 @@ def admin_clients():
 @admin_required
 def admin_staff():
     if request.method == "POST":
+        if not is_owner():
+            flash("Менять роли сотрудников может только управляющий", "error")
+            return redirect(url_for("admin_staff"))
         uid = request.form.get("uid")
         role = request.form.get("role")
         try:
             user = db.session.get(User, int(uid)) if uid else None
         except Exception:
             user = None
-        if user and role in ("client", "master", "manager", "admin"):
+        if user and role in ("client", "master", "manager", "admin", "owner"):
             user.role = role
             db.session.commit()
             flash("Роль обновлена", "success")
@@ -565,23 +621,23 @@ def admin_staff():
         return redirect(url_for("admin_staff"))
 
     users = User.query.filter(
-        User.role.in_(["master", "manager", "admin"])
+        User.role.in_(["master", "manager", "admin", "owner"])
     ).order_by(User.id).all()
-    return render_template("admin_staff.html", users=users)
+    return render_template("admin_staff.html", users=users, is_owner=is_owner())
 
 with app.app_context():
     db.create_all()
     from sqlalchemy import text
-    try:
-        db.session.execute(text("ALTER TABLE repair_orders ADD COLUMN last_status_by VARCHAR(80)"))
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
-    try:
-        db.session.execute(text("ALTER TABLE orders ADD COLUMN last_status_by VARCHAR(80)"))
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
+    for sql in [
+        "ALTER TABLE repair_orders ADD COLUMN last_status_by VARCHAR(80)",
+        "ALTER TABLE orders ADD COLUMN last_status_by VARCHAR(80)",
+        "ALTER TABLE products ADD COLUMN price_staff FLOAT",
+    ]:
+        try:
+            db.session.execute(text(sql))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
     seed_data()
 
 if __name__ == "__main__":
