@@ -1,4 +1,4 @@
-﻿import os
+import os
 import urllib.request
 import urllib.parse
 
@@ -18,6 +18,7 @@ def send_telegram(message):
         urllib.request.urlopen(url, data=data, timeout=5)
     except Exception as e:
         print("Telegram error:", e)
+
 from functools import wraps
 from flask import (Flask, render_template, request, redirect,
                    url_for, flash, send_from_directory, current_app)
@@ -32,7 +33,6 @@ app = Flask(__name__)
 
 @app.after_request
 def add_header(response):
-    # Запрещаем кэшировать HTML-страницы (они всегда должны быть свежими)
     if response.mimetype == 'text/html':
         response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
         response.headers['Pragma'] = 'no-cache'
@@ -45,7 +45,6 @@ db_url = os.environ.get("DATABASE_URL", "sqlite:///service.db")
 if db_url.startswith("postgres://"):
     db_url = db_url.replace("postgres://", "postgresql://", 1)
 app.config["SQLALCHEMY_DATABASE_URI"] = db_url
-db_url = db_url.replace("postgresql://", "postgresql+psycopg2://", 1)
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db.init_app(app)
@@ -64,7 +63,7 @@ def admin_required(f):
             return redirect(url_for("login"))
         return f(*args, **kwargs)
     return wrapper
-    
+
 def role_required(*roles):
     def decorator(f):
         @wraps(f)
@@ -78,7 +77,7 @@ def role_required(*roles):
             return f(*args, **kwargs)
         return wrapper
     return decorator
-    
+
 def seed_data():
     if not User.query.filter_by(username="admin").first():
         db.session.add(User(username="admin",
@@ -98,6 +97,18 @@ def seed_data():
         ]
         db.session.add_all(products)
     db.session.commit()
+
+def normalize_phone(phone):
+    if not phone:
+        return ""
+    digits = ''.join(filter(str.isdigit, phone))
+    if len(digits) == 11 and digits[0] == '8':
+        digits = '7' + digits[1:]
+    elif len(digits) == 10:
+        digits = '7' + digits
+    if len(digits) == 11 and digits[0] == '7':
+        return '+' + digits
+    return phone.strip()
 
 @app.route("/", methods=["GET", "HEAD"])
 def index():
@@ -187,7 +198,6 @@ def cart_set(product_id):
         return {"ok": True, "qty": qty}
     return redirect(request.referrer or url_for("shop"))
 
-
 @app.route("/buy-now/<int:product_id>", methods=["POST"])
 @login_required
 def buy_now(product_id):
@@ -268,7 +278,7 @@ def checkout():
 
     flash(f"Заказ №{order.id} оформлен!", "success")
     return redirect(url_for("shop"))
-    
+
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
@@ -289,6 +299,7 @@ def register():
             login_user(user)
             return redirect(url_for("index"))
     return render_template("register.html")
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
@@ -318,7 +329,6 @@ def archive_repair(repair_id):
     db.session.commit()
     return redirect(url_for("admin"))
 
-
 @app.route("/admin/repair/<int:repair_id>/unarchive", methods=["POST"])
 @admin_required
 def unarchive_repair(repair_id):
@@ -326,6 +336,7 @@ def unarchive_repair(repair_id):
     r.archived = False
     db.session.commit()
     return redirect(url_for("admin"))
+
 @app.route("/admin/repair/<int:rid>/status", methods=["POST"])
 @admin_required
 def admin_repair_status(rid):
@@ -389,7 +400,7 @@ def service_worker():
     response.headers["Content-Type"] = "text/javascript"
     response.headers["Cache-Control"] = "no-cache"
     return response
-    
+
 @app.route("/support", methods=["GET", "POST"])
 @login_required
 def support():
@@ -410,14 +421,12 @@ def support():
     messages = SupportMessage.query.filter_by(user_id=current_user.id).order_by(SupportMessage.created_at).all()
     return render_template("support.html", messages=messages)
 
-
 @app.route("/admin/support")
 @admin_required
 def admin_support():
     users_ids = [r[0] for r in db.session.query(SupportMessage.user_id).distinct().all()]
     users = User.query.filter(User.id.in_(users_ids)).all()
     return render_template("admin_support.html", users=users)
-
 
 @app.route("/admin/support/<int:user_id>", methods=["GET", "POST"])
 @admin_required
@@ -440,46 +449,6 @@ def admin_support_dialog(user_id):
     messages = SupportMessage.query.filter_by(user_id=user_id).order_by(SupportMessage.created_at).all()
     return render_template("admin_support_dialog.html", messages=messages, user=user)
 
-with app.app_context():
-    db.create_all()
-    seed_data()
-
-if __name__ == "__main__":
-    app.run(debug=True)
-
-
-def normalize_phone(phone):
-    if not phone:
-        return ""
-    digits = ''.join(filter(str.isdigit, phone))
-    if len(digits) == 11 and digits[0] == '8':
-        digits = '7' + digits[1:]
-    elif len(digits) == 10:
-        digits = '7' + digits
-    if len(digits) == 11 and digits[0] == '7':
-        return '+' + digits
-    return phone.strip()
-
-
-@app.route("/admin/repair/<int:rid>/archive", methods=["POST"])
-@admin_required
-def admin_repair_archive(rid):
-    order = db.session.get(RepairOrder, rid)
-    if order:
-        order.archived = True
-        db.session.commit()
-    return redirect(url_for("admin"))
-
-
-@app.route("/admin/repair/<int:rid>/unarchive", methods=["POST"])
-@admin_required
-def admin_repair_unarchive(rid):
-    order = db.session.get(RepairOrder, rid)
-    if order:
-        order.archived = False
-        db.session.commit()
-    return redirect(url_for("admin"))
-
 @app.route("/admin/order/<int:oid>/archive", methods=["POST"])
 @admin_required
 def admin_order_archive(oid):
@@ -489,7 +458,6 @@ def admin_order_archive(oid):
         db.session.commit()
     return redirect(url_for("admin"))
 
-
 @app.route("/admin/order/<int:oid>/unarchive", methods=["POST"])
 @admin_required
 def admin_order_unarchive(oid):
@@ -498,7 +466,7 @@ def admin_order_unarchive(oid):
         order.archived = False
         db.session.commit()
     return redirect(url_for("admin"))
-    
+
 @app.route("/admin/repairs")
 @role_required("master", "admin")
 def admin_repairs():
@@ -511,20 +479,17 @@ def admin_repairs_archive():
     return render_template("admin_repairs_archive.html",
         archived=RepairOrder.query.filter_by(archived=True).order_by(RepairOrder.id.desc()).all())
 
-
 @app.route("/admin/orders")
 @role_required("manager", "admin")
 def admin_orders():
     return render_template("admin_orders.html",
         orders=Order.query.filter_by(archived=False).order_by(Order.id.desc()).all())
 
-
 @app.route("/admin/orders_archive")
 @admin_required
 def admin_orders_archive():
     return render_template("admin_orders_archive.html",
         archived=Order.query.filter_by(archived=True).order_by(Order.id.desc()).all())
-
 
 @app.route("/admin/products")
 @admin_required
@@ -563,11 +528,6 @@ def admin_clients():
     users = query.order_by(User.id.desc()).all()
     return render_template("admin_clients.html", users=users, q=q)
 
-
-@app.route("/admin/staff", methods=["GET", "POST"])
-@admin_required
-@app.route("/admin/staff", methods=["GET", "POST"])
-@admin_required
 @app.route("/admin/staff", methods=["GET", "POST"])
 @admin_required
 def admin_staff():
@@ -592,3 +552,10 @@ def admin_staff():
         User.role.in_(["master", "manager", "admin"])
     ).order_by(User.id).all()
     return render_template("admin_staff.html", users=users)
+
+with app.app_context():
+    db.create_all()
+    seed_data()
+
+if __name__ == "__main__":
+    app.run(debug=True)
