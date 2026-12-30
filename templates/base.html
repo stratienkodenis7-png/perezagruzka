@@ -35,7 +35,10 @@
       {% elif current_user.role in ['master', 'manager'] %}
         <a href="{{ url_for('staff') }}">Панель сотрудника</a>
       {% endif %}
-      <span class="user">👤 {{ current_user.username }}</span>
+      {% if current_user.avatar %}
+        <img src="{{ current_user.avatar }}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:4px;">
+      {% endif %}
+      <span class="user">{{ current_user.full_name or current_user.username }}</span>
       <a href="{{ url_for('logout') }}">Выйти</a>
     {% else %}
       <a href="{{ url_for('login', app='staff') if request.path.startswith('/staff') else url_for('login') }}">Вход</a>
