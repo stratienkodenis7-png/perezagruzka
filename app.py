@@ -568,25 +568,24 @@ def admin_clients():
 @admin_required
 @app.route("/admin/staff", methods=["GET", "POST"])
 @admin_required
+@app.route("/admin/staff", methods=["GET", "POST"])
+@admin_required
 def admin_staff():
     if request.method == "POST":
         uid = request.form.get("uid")
         role = request.form.get("role")
-        print("STAFF POST:", uid, role)  # временно для отладки
-
+        print("STAFF POST:", uid, role)
         try:
             user = db.session.get(User, int(uid)) if uid else None
         except Exception as e:
             print("STAFF POST error:", e)
             user = None
-
         if user and role in ("client", "master", "manager", "admin"):
             user.role = role
             db.session.commit()
             flash("Роль обновлена", "success")
         else:
             flash("Ошибка: неверные данные", "error")
-
         return redirect(url_for("admin_staff"))
 
     users = User.query.filter(
