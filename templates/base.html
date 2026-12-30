@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Перезагрузка — ремонт электроники{% endblock %}</title>
-  {% if current_user.is_authenticated and (current_user.is_admin or current_user.role in ['master', 'manager']) %}
+  {% if request.path.startswith('/staff') or (current_user.is_authenticated and (current_user.is_admin or current_user.role in ['master', 'manager'])) %}
   <link rel="manifest" href="/static/manifest-staff.json">
   {% else %}
   <link rel="manifest" href="/static/manifest.json">
