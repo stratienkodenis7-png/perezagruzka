@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block content %}
 <h1>Корзина</h1>
 {% if items %}
@@ -7,9 +7,9 @@
   {% for i in items %}
   <tr>
     <td>{{ i.product.name }}</td>
-    <td>{{ i.product.price }} ₽</td>
+    <td>{{ price_for(i.product) }} ₽</td>
     <td>{{ i.quantity }}</td>
-    <td>{{ i.product.price * i.quantity }} ₽</td>
+    <td>{{ price_for(i.product) * i.quantity }} ₽</td>
     <td>
       <form method="post" action="{{ url_for('cart_remove', item_id=i.id) }}">
         <button class="btn small danger">Удалить</button>
