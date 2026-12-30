@@ -10,7 +10,8 @@
     <th>ФИО</th>
     <th>Телефон</th>
     <th>Роль</th>
-    <th></th>
+    <th>Статус</th>
+    <th>Действия</th>
   </tr>
   {% for u in users %}
   <tr>
@@ -19,6 +20,7 @@
     <td>{{ u.full_name or '—' }}</td>
     <td>{{ u.phone or '—' }}</td>
     <td>{{ u.role }}</td>
+    <td>{{ 'Заблокирован' if u.is_blocked else 'Активен' }}</td>
     <td>
       {% if is_owner %}
       <form method="post" action="{{ url_for('admin_staff') }}" style="display:inline;">
@@ -35,6 +37,14 @@
       {% else %}
       <span class="text-muted">Только управляющий</span>
       {% endif %}
+
+      <form method="post" action="{{ url_for('admin_reset_password', uid=u.id) }}" style="display:inline;">
+        <input name="new_password" type="text" placeholder="Новый пароль" style="width:120px;">
+        <button class="btn small secondary">Сбросить пароль</button>
+      </form>
+      <form method="post" action="{{ url_for('admin_toggle_block', uid=u.id) }}" style="display:inline;">
+        <button class="btn small danger">{{ 'Разблокировать' if u.is_blocked else 'В ЧС' }}</button>
+      </form>
     </td>
   </tr>
   {% endfor %}
