@@ -10,6 +10,7 @@ class User(UserMixin, db.Model):
     username = db.Column(db.String(80), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     is_admin = db.Column(db.Boolean, default=False)
+    is_blocked = db.Column(db.Boolean, default=False)
     role = db.Column(db.String(20), default="client")  # client / master / manager / admin / owner
     phone = db.Column(db.String(20))
     full_name = db.Column(db.String(120))
