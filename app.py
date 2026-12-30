@@ -21,7 +21,7 @@ def send_telegram(message):
 
 from functools import wraps
 from flask import (Flask, render_template, request, redirect,
-                   url_for, flash, send_from_directory, current_app)
+                   url_for, flash, send_from_directory, current_app, session)
 from flask_login import (LoginManager, login_user, logout_user,
                          login_required, current_user)
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -335,6 +335,7 @@ def register():
             )
             db.session.add(user)
             db.session.commit()
+            session["app_mode"] = "client"
             login_user(user)
             return redirect(url_for("index"))
     return render_template("register.html")
@@ -356,6 +357,7 @@ def login():
                 if user.is_admin or user.role in ("master", "manager", "admin", "owner"):
                     flash("Это учётка сотрудника, используйте приложение «Сотрудник».", "error")
                     return render_template("login.html", app_mode=app_mode)
+            session["app_mode"] = "staff" if app_mode == "staff" else "client"
             login_user(user)
             if app_mode == "staff":
                 return redirect(url_for("staff"))
@@ -367,6 +369,7 @@ def login():
 @login_required
 def logout():
     logout_user()
+    session.pop("app_mode", None)
     return redirect(url_for("index"))
 
 @app.route("/admin")
@@ -573,6 +576,9 @@ def admin_products():
 def staff():
     if not current_user.is_authenticated:
         return render_template("staff.html")
+    if session.get("app_mode") != "staff":
+        flash("Войдите через приложение «Сотрудник»", "error")
+        return render_template("staff.html")
     if current_user.is_admin or current_user.role in ("admin", "owner"):
         return render_template("admin.html")
     if current_user.role == "master":
@@ -607,21 +613,24 @@ def admin_clients():
 @admin_required
 def admin_staff():
     if request.method == "POST":
-        if not is_owner():
-            flash("Менять роли сотрудников может только управляющий", "error")
-            return redirect(url_for("admin_staff"))
         uid = request.form.get("uid")
         role = request.form.get("role")
         try:
             user = db.session.get(User, int(uid)) if uid else None
         except Exception:
             user = None
-        if user and role in ("client", "master", "manager", "admin", "owner"):
+        if not user:
+            flash("Ошибка: неверные данные", "error")
+            return redirect(url_for("admin_staff"))
+        allowed = ("client", "master", "manager")
+        if is_owner():
+            allowed = ("client", "master", "manager", "admin", "owner")
+        if role in allowed:
             user.role = role
             db.session.commit()
             flash("Роль обновлена", "success")
         else:
-            flash("Ошибка: неверные данные", "error")
+            flash("Недостаточно прав для назначения этой роли", "error")
         return redirect(url_for("admin_staff"))
 
     users = User.query.filter(
