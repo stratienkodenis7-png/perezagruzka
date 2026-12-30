@@ -513,8 +513,9 @@ def admin_products():
         products=Product.query.all())
 
 @app.route("/staff")
-@login_required
 def staff():
+    if not current_user.is_authenticated:
+        return render_template("staff.html")
     if current_user.is_admin:
         return redirect(url_for("admin"))
     if current_user.role == "master":
