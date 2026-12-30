@@ -150,9 +150,6 @@ def index():
 @login_required
 def repair():
     if request.method == "POST":
-        if not (current_user.is_admin or current_user.role in ("admin", "owner")):
-            flash("Создавать заявки на ремонт может только администратор или управляющий", "error")
-            return redirect(url_for("repair"))
         order = RepairOrder(
             customer_name=request.form["customer_name"].strip(),
             phone=normalize_phone(request.form["phone"]),
@@ -362,7 +359,7 @@ def login():
                     flash("У вас нет доступа. Установите клиентское приложение «Перезагрузка».", "error")
                     return render_template("login.html", app_mode=app_mode)
             else:
-                if user.is_admin or user.role in ("master", "manager", "admin", "owner"):
+                if user.role in ("master", "manager"):
                     flash("Это учётка сотрудника, используйте приложение «Сотрудник».", "error")
                     return render_template("login.html", app_mode=app_mode)
             session["app_mode"] = "staff" if app_mode == "staff" else "client"
