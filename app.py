@@ -517,11 +517,13 @@ def staff():
     if not current_user.is_authenticated:
         return render_template("staff.html")
     if current_user.is_admin:
-        return redirect(url_for("admin"))
+        return render_template("admin.html")
     if current_user.role == "master":
-        return redirect(url_for("admin_repairs"))
+        return render_template("admin_repairs.html",
+            repairs=RepairOrder.query.filter_by(archived=False).order_by(RepairOrder.id.desc()).all())
     if current_user.role == "manager":
-        return redirect(url_for("admin_orders"))
+        return render_template("admin_orders.html",
+            orders=Order.query.filter_by(archived=False).order_by(Order.id.desc()).all())
     flash("Нет доступа к панели сотрудника", "error")
     return redirect(url_for("index"))
 
