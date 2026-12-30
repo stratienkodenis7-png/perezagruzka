@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Панель мастера</h1>
+<p><a href="{{ url_for('staff') }}">← Назад</a></p>
+
+<div class="buttons">
+  <a class="btn" href="{{ url_for('admin_repairs') }}">Активные заявки на ремонт</a>
+  <a class="btn" href="{{ url_for('admin_repairs_archive') }}">Архив ремонта</a>
+</div>
+{% endblock %}
