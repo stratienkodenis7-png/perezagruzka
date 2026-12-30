@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Профиль</h1>
+
+<form method="post" class="form">
+  <label>Логин
+    <input value="{{ current_user.username }}" disabled>
+  </label>
+  <label>ФИО
+    <input name="full_name" value="{{ current_user.full_name or '' }}">
+  </label>
+  <label>Телефон
+    <input name="phone" value="{{ current_user.phone or '' }}" placeholder="+7...">
+  </label>
+  <label>Дата рождения
+    <input name="birth_date" type="date" value="{{ current_user.birth_date.isoformat() if current_user.birth_date else '' }}">
+  </label>
+  <label>Ссылка на аватар (URL)
+    <input name="avatar" value="{{ current_user.avatar or '' }}" placeholder="https://...">
+  </label>
+  <button class="btn" type="submit">Сохранить</button>
+</form>
+
+<hr>
+
+<form method="post" action="{{ url_for('profile_delete') }}" onsubmit="return confirm('Удалить аккаунт? Это действие необратимо.');">
+  <button class="btn danger" type="submit">Удалить аккаунт</button>
+</form>
+{% endblock %}
