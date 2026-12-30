@@ -549,7 +549,7 @@ def admin_repairs():
         repairs=RepairOrder.query.filter_by(archived=False).order_by(RepairOrder.id.desc()).all())
 
 @app.route("/admin/repairs_archive")
-@role_required("master", "admin", "owner")
+@role_required("master", "manager", "admin", "owner")
 def admin_repairs_archive():
     return render_template("admin_repairs_archive.html",
         archived=RepairOrder.query.filter_by(archived=True).order_by(RepairOrder.id.desc()).all())
