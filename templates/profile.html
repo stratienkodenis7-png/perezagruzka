@@ -2,7 +2,13 @@
 {% block content %}
 <h1>Профиль</h1>
 
-<form method="post" class="form">
+{% if current_user.avatar %}
+  <div style="margin-bottom:16px;">
+    <img src="{{ current_user.avatar }}" alt="Аватар" style="width:120px;height:120px;object-fit:cover;border-radius:50%;">
+  </div>
+{% endif %}
+
+<form method="post" class="form" enctype="multipart/form-data">
   <label>Логин
     <input value="{{ current_user.username }}" disabled>
   </label>
@@ -15,8 +21,8 @@
   <label>Дата рождения
     <input name="birth_date" type="date" value="{{ current_user.birth_date.isoformat() if current_user.birth_date else '' }}">
   </label>
-  <label>Ссылка на аватар (URL)
-    <input name="avatar" value="{{ current_user.avatar or '' }}" placeholder="https://...">
+  <label>Фото
+    <input type="file" name="avatar_file" accept="image/*">
   </label>
   <button class="btn" type="submit">Сохранить</button>
 </form>
