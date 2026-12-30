@@ -344,6 +344,9 @@ def login():
     if request.method == "POST":
         user = User.query.filter_by(username=request.form["username"].strip()).first()
         if user and check_password_hash(user.password_hash, request.form["password"]):
+            if user.is_blocked:
+                flash("Ваша учётка заблокирована. Обратитесь в поддержку.", "error")
+                return render_template("login.html")
             in_staff_area = request.path.startswith("/staff")
             if in_staff_area:
                 if user.role == "client" and not user.is_admin:
@@ -426,7 +429,6 @@ def admin_repair_status(rid):
 @app.route("/admin/product/add", methods=["POST"])
 @admin_required
 def admin_product_add():
-    # сотрудническую цену может задать только управляющий
     price_staff = None
     if is_owner() and request.form.get("price_staff"):
         price_staff = float(request.form["price_staff"])
@@ -625,6 +627,37 @@ def admin_staff():
     ).order_by(User.id).all()
     return render_template("admin_staff.html", users=users, is_owner=is_owner())
 
+@app.route("/admin/user/<int:uid>/reset_password", methods=["POST"])
+@admin_required
+def admin_reset_password(uid):
+    user = db.session.get(User, uid)
+    if not user:
+        flash("Пользователь не найден", "error")
+        return redirect(request.referrer or url_for("admin_clients"))
+    new_password = request.form.get("new_password", "").strip()
+    if len(new_password) < 6:
+        flash("Пароль минимум 6 символов", "error")
+        return redirect(request.referrer or url_for("admin_clients"))
+    user.password_hash = generate_password_hash(new_password)
+    db.session.commit()
+    flash(f"Пароль пользователя {user.username} обновлён", "success")
+    return redirect(request.referrer or url_for("admin_clients"))
+
+@app.route("/admin/user/<int:uid>/toggle_block", methods=["POST"])
+@admin_required
+def admin_toggle_block(uid):
+    user = db.session.get(User, uid)
+    if not user:
+        flash("Пользователь не найден", "error")
+        return redirect(request.referrer or url_for("admin_clients"))
+    if user.id == current_user.id:
+        flash("Нельзя заблокировать самого себя", "error")
+        return redirect(request.referrer or url_for("admin_clients"))
+    user.is_blocked = not user.is_blocked
+    db.session.commit()
+    flash(f"Пользователь {user.username} {'заблокирован' if user.is_blocked else 'разблокирован'}", "success")
+    return redirect(request.referrer or url_for("admin_clients"))
+
 with app.app_context():
     db.create_all()
     from sqlalchemy import text
@@ -632,6 +665,7 @@ with app.app_context():
         "ALTER TABLE repair_orders ADD COLUMN last_status_by VARCHAR(80)",
         "ALTER TABLE orders ADD COLUMN last_status_by VARCHAR(80)",
         "ALTER TABLE products ADD COLUMN price_staff FLOAT",
+        "ALTER TABLE users ADD COLUMN is_blocked BOOLEAN DEFAULT FALSE",
     ]:
         try:
             db.session.execute(text(sql))
