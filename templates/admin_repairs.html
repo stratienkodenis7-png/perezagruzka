@@ -4,7 +4,16 @@
 <p><a href="{{ url_for('admin') }}">← В админку</a></p>
 
 <table class="table">
-  <tr><th>№</th><th>Клиент</th><th>Телефон</th><th>Устройство</th><th>Проблема</th><th>Статус</th><th>Цена</th></tr>
+  <tr>
+    <th>№</th>
+    <th>Клиент</th>
+    <th>Телефон</th>
+    <th>Устройство</th>
+    <th>Проблема</th>
+    <th>Статус</th>
+    <th>Цена</th>
+    <th>Кто сменил</th>
+  </tr>
   {% for r in repairs %}
   <tr>
     <td>{{ r.id }}</td>
@@ -28,6 +37,7 @@
       </form>
     </td>
     <td>{{ r.price }} ₽</td>
+    <td>{{ r.last_status_by or '—' }}</td>
   </tr>
   {% endfor %}
 </table>
