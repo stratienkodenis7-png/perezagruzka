@@ -1,3 +1,4 @@
+importScripts('/firebase-messaging-sw.js');
 const CACHE_NAME = 'perezagruzka-v9'; // Меняйте версию при каждом обновлении!
 
 self.addEventListener('install', (event) => {
