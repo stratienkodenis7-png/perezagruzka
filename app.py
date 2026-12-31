@@ -26,7 +26,7 @@ from flask import (Flask, render_template, request, redirect,
 from flask_login import (LoginManager, login_user, logout_user,
                          login_required, current_user)
 from werkzeug.security import generate_password_hash, check_password_hash
-from models import db, User, RepairOrder, Product, CartItem, Order, OrderItem, SupportMessage
+from models import db, User, RepairOrder, Product, CartItem, Order, OrderItem, SupportMessage, PushToken
 from sqlalchemy import or_
 from datetime import datetime
 
@@ -423,6 +423,21 @@ def profile_delete():
     flash("Аккаунт удалён", "success")
     return redirect(url_for("index"))
 
+@app.route("/push/subscribe", methods=["POST"])
+@login_required
+def push_subscribe():
+    data = request.get_json(silent=True) or {}
+    token = (data.get("token") or "").strip()
+    if not token:
+        return {"ok": False}, 400
+    existing = PushToken.query.filter_by(token=token).first()
+    if existing:
+        existing.user_id = current_user.id
+    else:
+        db.session.add(PushToken(user_id=current_user.id, token=token))
+    db.session.commit()
+    return {"ok": True}
+
 @app.route("/admin")
 @admin_required
 def admin():
@@ -511,6 +526,13 @@ def admin_product_delete(pid):
 @app.route("/service-worker.js")
 def service_worker():
     response = send_from_directory(current_app.static_folder, "service-worker.js")
+    response.headers["Content-Type"] = "text/javascript"
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+@app.route("/firebase-messaging-sw.js")
+def firebase_messaging_sw():
+    response = send_from_directory(current_app.static_folder, "firebase-messaging-sw.js")
     response.headers["Content-Type"] = "text/javascript"
     response.headers["Cache-Control"] = "no-cache"
     return response
