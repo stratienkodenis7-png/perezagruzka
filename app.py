@@ -1,7 +1,12 @@
 import os
+import json as json_lib
 import urllib.request
 import urllib.parse
 import uuid
+
+import requests
+from google.oauth2 import service_account
+from google.auth.transport.requests import Request as GoogleRequest
 
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
@@ -31,6 +36,73 @@ from sqlalchemy import or_
 from datetime import datetime
 
 app = Flask(__name__)
+
+
+_fcm_creds = None
+_fcm_project = None
+
+def _get_fcm_credentials():
+    global _fcm_creds, _fcm_project
+    if _fcm_creds is not None:
+        return _fcm_creds, _fcm_project
+    sa_json = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
+    if not sa_json:
+        return None, None
+    try:
+        sa_info = json_lib.loads(sa_json)
+    except Exception as e:
+        print("FCM SA parse error:", e)
+        return None, None
+    try:
+        creds = service_account.Credentials.from_service_account_info(
+            sa_info,
+            scopes=["https://www.googleapis.com/auth/firebase.messaging"]
+        )
+        _fcm_creds = creds
+        _fcm_project = sa_info.get("project_id")
+        return _fcm_creds, _fcm_project
+    except Exception as e:
+        print("FCM creds error:", e)
+        return None, None
+
+def send_push(user_id, title, body):
+    creds, project_id = _get_fcm_credentials()
+    if not creds or not project_id:
+        return 0
+    tokens = PushToken.query.filter_by(user_id=user_id).all()
+    if not tokens:
+        return 0
+    try:
+        if not creds.valid:
+            creds.refresh(GoogleRequest())
+    except Exception as e:
+        print("FCM refresh error:", e)
+        return 0
+    url = f"https://fcm.googleapis.com/v1/projects/{project_id}/messages:send"
+    headers = {
+        "Authorization": f"Bearer {creds.token}",
+        "Content-Type": "application/json",
+    }
+    sent = 0
+    for t in tokens:
+        payload = {
+            "message": {
+                "token": t.token,
+                "notification": {"title": title, "body": body},
+            }
+        }
+        try:
+            r = requests.post(url, headers=headers, json=payload, timeout=5)
+            if r.status_code == 200:
+                sent += 1
+            else:
+                print("FCM send error:", r.status_code, r.text[:300])
+                if "UNREGISTERED" in r.text or "NOT_FOUND" in r.text or "INVALID_ARGUMENT" in r.text:
+                    db.session.delete(t)
+                    db.session.commit()
+        except Exception as e:
+            print("FCM send exception:", e)
+    return sent
 
 
 @app.after_request
@@ -415,6 +487,7 @@ def profile_delete():
     uid = current_user.id
     CartItem.query.filter_by(user_id=uid).delete()
     SupportMessage.query.filter_by(user_id=uid).delete()
+    PushToken.query.filter_by(user_id=uid).delete()
     Order.query.filter_by(user_id=uid).update({Order.user_id: None})
     db.session.delete(current_user._get_current_object())
     db.session.commit()
@@ -437,6 +510,15 @@ def push_subscribe():
         db.session.add(PushToken(user_id=current_user.id, token=token))
     db.session.commit()
     return {"ok": True}
+
+@app.route("/push/test")
+@login_required
+def push_test():
+    tokens = PushToken.query.filter_by(user_id=current_user.id).all()
+    if not tokens:
+        return {"ok": False, "error": "no tokens for current user"}, 400
+    sent = send_push(current_user.id, "Тестовое уведомление", "Это тестовый push из Перезагрузки")
+    return {"ok": sent > 0, "tokens": len(tokens), "sent": sent}
 
 @app.route("/admin")
 @admin_required
@@ -489,6 +571,11 @@ def admin_repair_status(rid):
                 send_telegram(f"✅ <b>Ваша заявка №{order.id} готова!</b>\n"
                               f"Устройство: {order.device}\n"
                               f"Стоимость: {order.price} ₽")
+                try:
+                    send_push(client.id, "Ремонт готов",
+                              f"Заявка №{order.id} готова. Стоимость: {order.price} ₽")
+                except Exception as e:
+                    print("push repair error:", e)
 
             send_telegram(f"✅ <b>Заявка №{order.id} выполнена</b>\n"
                           f"Клиент: {order.customer_name}\n"
@@ -580,6 +667,10 @@ def admin_support_dialog(user_id):
                 text=text
             ))
             db.session.commit()
+            try:
+                send_push(user_id, "Новое сообщение от поддержки", text[:150])
+            except Exception as e:
+                print("push support error:", e)
         return redirect(url_for("admin_support_dialog", user_id=user_id))
 
     messages = SupportMessage.query.filter_by(user_id=user_id).order_by(SupportMessage.created_at).all()
@@ -608,11 +699,21 @@ def admin_order_unarchive(oid):
 def admin_order_status(oid):
     order = db.session.get(Order, oid)
     if order:
+        old_status = order.status
         order.status = request.form["status"]
         if request.form.get("total"):
             order.total = float(request.form["total"])
         order.last_status_by = current_user.username
         db.session.commit()
+        if order.status == "ready" and old_status != "ready" and order.user_id:
+            address = order.pickup_address or order.address or ""
+            body = f"Заказ №{order.id} ожидает вас"
+            if address:
+                body += f" по адресу: {address}"
+            try:
+                send_push(order.user_id, "Заказ готов", body)
+            except Exception as e:
+                print("push order error:", e)
     return redirect(request.referrer or url_for("admin_orders"))
 
 @app.route("/admin/repairs")
