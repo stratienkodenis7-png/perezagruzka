@@ -1,5 +1,5 @@
 importScripts('/firebase-messaging-sw.js');
-const CACHE_NAME = 'perezagruzka-v9'; // Меняйте версию при каждом обновлении!
+const CACHE_NAME = 'perezagruzka-v10'; // Меняйте версию при каждом обновлении!
 
 self.addEventListener('install', (event) => {
   // Активируем новый Service Worker сразу, не дожидаясь закрытия вкладок
