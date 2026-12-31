@@ -11,6 +11,7 @@
   {% endif %}
   <meta name="theme-color" content="#1e293b">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=9">
+  <script src="/static/firebase-config.js"></script>
 </head>
 <body>
 <header>
@@ -60,5 +61,45 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/service-worker.js');
 }
 </script>
+
+{% if current_user.is_authenticated %}
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getMessaging, getToken, onMessage } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+
+if (window.firebaseConfig) {
+  const app = initializeApp(window.firebaseConfig);
+  const messaging = getMessaging(app);
+
+  if ('Notification' in window && Notification.permission !== 'denied') {
+    Notification.requestPermission().then(function(permission) {
+      if (permission === 'granted') {
+        getToken(messaging, {
+          vapidKey: "BD5eG27VgMpxG2DtXT4wR1WO5S61YDRoGtmdxWk2XCcyBt5MWBQ95sE_-8a5dDjjrDQCBETzMB1zGiJPgUDE0tc"
+        }).then(function(token) {
+          if (token) {
+            fetch('/push/subscribe', {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({token: token})
+            });
+          }
+        }).catch(function(err) {
+          console.error('FCM token error:', err);
+        });
+      }
+    });
+  }
+
+  onMessage(messaging, function(payload) {
+    const n = payload.notification || {};
+    new Notification(n.title || 'Перезагрузка', {
+      body: n.body || '',
+      icon: '/static/icon-192.png'
+    });
+  });
+}
+</script>
+{% endif %}
 </body>
 </html>
