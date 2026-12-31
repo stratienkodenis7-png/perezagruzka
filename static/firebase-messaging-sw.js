@@ -14,11 +14,37 @@ const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage(function(payload) {
   const notification = payload.notification || {};
-  const title = notification.title || "Перезагрузка";
+  const data = payload.data || {};
+  const title = notification.title || data.title || "Перезагрузка";
   const options = {
-    body: notification.body || "",
+    body: notification.body || data.body || "",
     icon: "/static/icon-192.png",
-    badge: "/static/icon-192.png"
+    badge: "/static/icon-192.png",
+    data: {
+      url: data.url || "/"
+    }
   };
   self.registration.showNotification(title, options);
+});
+
+self.addEventListener('notificationclick', function(event) {
+  event.notification.close();
+  const urlToOpen = (event.notification.data && event.notification.data.url) || "/";
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
+      for (const client of clientList) {
+        if (client.url.indexOf(self.location.origin) !== -1 && 'focus' in client) {
+          client.focus();
+          if ('navigate' in client) {
+            return client.navigate(urlToOpen);
+          }
+          return;
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(urlToOpen);
+      }
+    })
+  );
 });
