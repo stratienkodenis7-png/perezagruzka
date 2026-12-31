@@ -630,6 +630,14 @@ def firebase_messaging_sw():
     response.headers["Cache-Control"] = "no-cache"
     return response
 
+@app.route("/.well-known/assetlinks.json")
+def assetlinks():
+    return send_from_directory(
+        os.path.join(current_app.static_folder, ".well-known"),
+        "assetlinks.json",
+        mimetype="application/json"
+    )
+
 @app.route("/support", methods=["GET", "POST"])
 @login_required
 def support():
