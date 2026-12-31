@@ -632,9 +632,18 @@ def firebase_messaging_sw():
 
 @app.route("/.well-known/assetlinks.json")
 def assetlinks():
-    return send_from_directory(
-        os.path.join(current_app.static_folder, ".well-known"),
-        "assetlinks.json",
+    data = [{
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {
+            "namespace": "android_app",
+            "package_name": "com.onrender.perezagruzka.twa",
+            "sha256_cert_fingerprints": [
+                "F0:6E:31:91:3C:40:0A:83:E3:ED:35:F3:F9:4F:04:1D:D5:7B:3D:58:FB:BA:42:DA:98:CA:84:E1:03:A8:49:4C"
+            ]
+        }
+    }]
+    return current_app.response_class(
+        json_lib.dumps(data),
         mimetype="application/json"
     )
 
