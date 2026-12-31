@@ -225,6 +225,10 @@ def product_price_for(product, user=None):
 def index():
     return render_template("index.html")
 
+@app.route("/requisites")
+def requisites():
+    return render_template("requisites.html")
+
 @app.route("/repair", methods=["GET", "POST"])
 @login_required
 def repair():
@@ -638,7 +642,7 @@ def assetlinks():
             "namespace": "android_app",
             "package_name": "com.onrender.perezagruzka.twa",
             "sha256_cert_fingerprints": [
-                "F0:6E:31:91:3C:40:0A:83:E3:ED:35:F3:F9:4F:04:1D:D5:7B:3D:58:FB:BA:42:DA:98:CA:84:E1:03:A8:49:4C"
+                "F0:6E:31:91:3C:40:0A:83:E3:ED:35:F3:F9:4F:04:1D:D5:7B:3D:58:FB:BA:42:22:DA:98:CA:84:E1:03:A8:49:4C"
             ]
         }
     }]
