@@ -59,6 +59,7 @@
 <script>
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/service-worker.js');
+  navigator.serviceWorker.register('/firebase-messaging-sw.js');
 }
 </script>
 
@@ -92,9 +93,9 @@ if (window.firebaseConfig) {
   }
 
   onMessage(messaging, function(payload) {
-    const n = payload.notification || {};
-    new Notification(n.title || 'Перезагрузка', {
-      body: n.body || '',
+    const d = payload.data || payload.notification || {};
+    new Notification(d.title || 'Перезагрузка', {
+      body: d.body || '',
       icon: '/static/icon-192.png'
     });
   });
