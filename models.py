@@ -91,3 +91,10 @@ class SupportMessage(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     user = db.relationship("User")
+
+class PushToken(db.Model):
+    __tablename__ = "push_tokens"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    token = db.Column(db.String(512), unique=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
