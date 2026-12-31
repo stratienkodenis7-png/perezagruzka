@@ -131,7 +131,6 @@ if (window.firebaseConfig) {
   btn.addEventListener('click', function() { subscribe(false); });
 
   if (Notification.permission === 'granted') {
-    // тихо подписываемся, баннер не показываем
     if (banner) banner.style.display = 'none';
     subscribe(true);
   } else if (Notification.permission === 'denied') {
