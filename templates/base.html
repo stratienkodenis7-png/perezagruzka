@@ -55,7 +55,7 @@
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
-<footer>© 2025 Перезагрузка — ремонт электроники и аксессуары</footer>
+<footer>© 2025 Перезагрузка — ремонт электроники и аксессуары · <a href="{{ url_for('requisites') }}">Реквизиты</a></footer>
 
 {% if current_user.is_authenticated %}
 <div id="push-banner" style="position:fixed; left:10px; right:10px; bottom:10px; background:#1e293b; color:#fff; padding:12px 16px; border-radius:10px; z-index:9999; display:flex; align-items:center; justify-content:space-between; gap:10px;">
