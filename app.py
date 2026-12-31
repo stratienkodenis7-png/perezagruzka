@@ -65,7 +65,7 @@ def _get_fcm_credentials():
         print("FCM creds error:", e)
         return None, None
 
-def send_push(user_id, title, body):
+def send_push(user_id, title, body, url=None):
     creds, project_id = _get_fcm_credentials()
     if not creds or not project_id:
         return 0
@@ -78,7 +78,7 @@ def send_push(user_id, title, body):
     except Exception as e:
         print("FCM refresh error:", e)
         return 0
-    url = f"https://fcm.googleapis.com/v1/projects/{project_id}/messages:send"
+    api_url = f"https://fcm.googleapis.com/v1/projects/{project_id}/messages:send"
     headers = {
         "Authorization": f"Bearer {creds.token}",
         "Content-Type": "application/json",
@@ -88,11 +88,16 @@ def send_push(user_id, title, body):
         payload = {
             "message": {
                 "token": t.token,
-                "notification": {"title": title, "body": body},
+                "data": {
+                    "title": title,
+                    "body": body,
+                    "url": url or "/"
+                },
+                "webpush": {"headers": {"Urgency": "high"}}
             }
         }
         try:
-            r = requests.post(url, headers=headers, json=payload, timeout=5)
+            r = requests.post(api_url, headers=headers, json=payload, timeout=5)
             if r.status_code == 200:
                 sent += 1
             else:
@@ -517,7 +522,7 @@ def push_test():
     tokens = PushToken.query.filter_by(user_id=current_user.id).all()
     if not tokens:
         return {"ok": False, "error": "no tokens for current user"}, 400
-    sent = send_push(current_user.id, "Тестовое уведомление", "Это тестовый push из Перезагрузки")
+    sent = send_push(current_user.id, "Тестовое уведомление", "Это тестовый push из Перезагрузки", url="/")
     return {"ok": sent > 0, "tokens": len(tokens), "sent": sent}
 
 @app.route("/admin")
@@ -573,7 +578,8 @@ def admin_repair_status(rid):
                               f"Стоимость: {order.price} ₽")
                 try:
                     send_push(client.id, "Ремонт готов",
-                              f"Заявка №{order.id} готова. Стоимость: {order.price} ₽")
+                              f"Заявка №{order.id} готова. Стоимость: {order.price} ₽",
+                              url="/repair/track")
                 except Exception as e:
                     print("push repair error:", e)
 
@@ -668,7 +674,7 @@ def admin_support_dialog(user_id):
             ))
             db.session.commit()
             try:
-                send_push(user_id, "Новое сообщение от поддержки", text[:150])
+                send_push(user_id, "Новое сообщение от поддержки", text[:150], url="/support")
             except Exception as e:
                 print("push support error:", e)
         return redirect(url_for("admin_support_dialog", user_id=user_id))
@@ -711,7 +717,7 @@ def admin_order_status(oid):
             if address:
                 body += f" по адресу: {address}"
             try:
-                send_push(order.user_id, "Заказ готов", body)
+                send_push(order.user_id, "Заказ готов", body, url="/cart")
             except Exception as e:
                 print("push order error:", e)
     return redirect(request.referrer or url_for("admin_orders"))
