@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Неподтверждённые — Перезагрузка{% endblock %}
+{% block content %}
+<h1>Неподтверждённые аккаунты</h1>
+<p style="color:#64748b;margin-bottom:16px;">
+  Аккаунты, которые не смогли подтвердиться по почте / Telegram / SMS и запросили ручную проверку.
+</p>
+
+{% if users %}
+  {% for u in users %}
+    <div class="order-card">
+      <div class="order-head">
+        <strong>{{ u.username }} <span style="color:#64748b;font-weight:400;">(ID {{ u.id }})</span></strong>
+        <span class="order-status new">На проверке</span>
+      </div>
+      <div class="order-meta">
+        ФИО: {{ u.full_name or '—' }} · 
+        Телефон: {{ u.phone or '—' }} · 
+        Email: {{ u.email or '—' }}
+      </div>
+      <div class="order-meta">Telegram: {{ u.telegram_id or '—' }}</div>
+      <div class="order-meta">Создан: {{ u.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+      <div class="pickup-actions">
+        <form method="post" action="{{ url_for('admin_verify_approve', uid=u.id) }}" style="display:inline;">
+          <button class="btn" type="submit">Подтвердить</button>
+        </form>
+        <form method="post" action="{{ url_for('admin_verify_reject', uid=u.id) }}" style="display:inline;">
+          <button class="btn secondary" type="submit">Отклонить</button>
+        </form>
+        <form method="post" action="{{ url_for('admin_toggle_block', uid=u.id) }}" style="display:inline;">
+          <button class="btn danger" type="submit">Заблокировать</button>
+        </form>
+      </div>
+    </div>
+  {% endfor %}
+{% else %}
+  <div class="empty">Неподтверждённых аккаунтов нет.</div>
+{% endif %}
+
+<div style="margin-top:16px;">
+  <a class="btn secondary" href="{{ url_for('admin') }}">← В админку</a>
+</div>
+{% endblock %}
