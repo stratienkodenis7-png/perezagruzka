@@ -337,7 +337,7 @@ def cart_set(product_id):
         return {"ok": True, "qty": qty}
     return redirect(request.referrer or url_for("shop"))
 
-@app.route("/buy-now/<int:product_id>", methods=["POST"])
+@app.route("/buy-now/<int:product_id>", methods=["GET", "POST"])
 @login_required
 def buy_now(product_id):
     product = db.session.get(Product, product_id)
@@ -555,7 +555,6 @@ def my_orders():
         or_(Order.archived == True, Order.status == "issued")
     ).order_by(Order.id.desc()).all()
     show_history = request.args.get("history") == "1"
-    # для активных заказов в статусе ready — обновляем/создаём код
     codes = {}
     for o in active:
         if o.status == "ready":
@@ -570,7 +569,6 @@ def qr(order_id):
     order = db.session.get(Order, order_id)
     if not order:
         return "Not found", 404
-    # Доступ: владелец заказа или сотрудник
     if order.user_id != current_user.id and not is_staff():
         return "Forbidden", 403
     if order.status != "ready":
@@ -661,12 +659,11 @@ def staff_pickup_reject():
     if reason not in ("not_fit", "defect"):
         return {"ok": False, "error": "Неверная причина"}, 400
 
-    order.status = "issued"  # уходит в архив
+    order.status = "issued"
     order.archived = True
     order.last_status_by = current_user.username
 
     if reason == "defect":
-        # Все товары заказа помечаем браком и снимаем с витрины
         for oi in order.items:
             if oi.product:
                 oi.product.is_defective = True
