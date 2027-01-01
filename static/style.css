@@ -1,4 +1,4 @@
-﻿* { box-sizing: border-box; margin: 0; padding: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
 body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: #222;
@@ -21,9 +21,6 @@ body::before {
 }
 header {
   background: linear-gradient(115deg, #ffffff 0%, #ffffff 45%, #16a34a 45%, #16a34a 100%);
-  /* 115deg — угол наклона перехода. Чем больше угол, тем более косой переход */
-  /* #ffffff — левая (белая) часть */
-  /* #16a34a — правая (зелёная) часть, поменяйте на ваш оттенок зелёного */
   color: #fff;
   padding: 12px 24px;
   display: flex;
@@ -83,7 +80,6 @@ header nav a {
 header nav a:hover {
   color: #16a34a;
 }
-header nav a:hover { color: #fff; }
 header .user { color: #94a3b8; }
 main { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
 footer { text-align: center; padding: 24px; color: #64748b; }
@@ -127,7 +123,7 @@ h2 { margin: 24px 0 12px; }
 .flash { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; }
 .flash.success { background: #dcfce7; color: #166534; }
 .flash.error { background: #fee2e2; color: #991b1b; }
-     /* Мобильная шапка: белая часть шире */
+
 @media (max-width: 768px) {
   header {
     background: linear-gradient(115deg, #ffffff 0%, #ffffff 62%, #16a34a 62%, #16a34a 100%);
@@ -139,100 +135,11 @@ h2 { margin: 24px 0 12px; }
   header nav {
     width: 100%;
     justify-content: flex-start;
-    .hero-brand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.hero-logo {
-  width: 72px;
-  height: 72px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-.hero-text {
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-  line-height: 1.1;
-}
-.hero-title {
-  font-size: 32px;
-  font-weight: 900;
-  font-family: "Arial Black", Impact, sans-serif;
-  letter-spacing: 0.5px;
-  color: #111111;
-  margin: 0;
-}
-.hero-accent {
-  color: #16a34a;
-}
-.hero-slogan {
-  font-size: 13px;
-  color: #111111;
-  margin: 4px 0 0 0;
-  font-weight: 400;
-  letter-spacing: 0.3px;
-}
-@media (max-width: 480px) {
-  .hero-logo { width: 48px; height: 48px; }
-  .hero-title { font-size: 26px; }
-  .hero-slogan { font-size: 11px; }
-}
     flex-wrap: wrap;
   }
 }
-     .hero-accent {
-  color: #16a34a !important;
-}
 
-.hero-brand {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin-bottom: 12px;
-}
-
-.hero-logo {
-  width: 110px;
-  height: 110px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
-.hero-text {
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-  line-height: 1.1;
-}
-
-.hero-title {
-  font-size: 32px;
-  font-weight: 900;
-  font-family: "Arial Black", Impact, sans-serif;
-  letter-spacing: 0.5px;
-  color: #111111;
-  margin: 0;
-}
-
-.hero-slogan {
-  font-size: 13px;
-  color: #111111;
-  margin: 4px 0 0 0;
-  font-weight: 400;
-  letter-spacing: 0.3px;
-}
-
-@media (max-width: 480px) {
-  .hero-logo { width: 80px; height: 80px; }
-  .hero-title { font-size: 26px; }
-  .hero-slogan { font-size: 11px; }
-}
-     /* === Главная: логотип сверху, текст по центру === */
+/* === Главная: логотип сверху, текст по центру === */
 .hero-brand {
   display: flex !important;
   flex-direction: column !important;
@@ -286,6 +193,7 @@ h2 { margin: 24px 0 12px; }
   .hero-title { font-size: 26px !important; }
   .hero-slogan { font-size: 11px !important; }
 }
+
 .cart-controls {
   display: flex;
   gap: 8px;
@@ -320,6 +228,7 @@ h2 { margin: 24px 0 12px; }
   font-weight: 700;
   font-size: 16px;
 }
+
 .chat-box {
   background: #fff;
   border-radius: 10px;
@@ -355,4 +264,162 @@ h2 { margin: 24px 0 12px; }
   font-size: 11px;
   opacity: 0.7;
   margin-bottom: 2px;
+}
+
+/* ================== ЭТАП 1: ЗАКАЗЫ / QR / ВЫДАЧА / БРАК ================== */
+
+/* Карточка заказа (my_orders, профиль) */
+.order-card {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.order-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.order-head strong { font-size: 17px; }
+.order-status {
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.order-status.new { background: #dbeafe; color: #1e40af; }
+.order-status.ready { background: #dcfce7; color: #166534; }
+.order-status.issued { background: #f1f5f9; color: #475569; }
+.order-meta { margin-top: 8px; font-size: 14px; color: #475569; }
+.order-items { margin-top: 8px; font-size: 14px; }
+.order-items li { list-style: none; padding: 2px 0; }
+
+/* QR */
+.qr-wrap {
+  margin-top: 12px;
+  text-align: center;
+  padding: 12px;
+  background: #f8fafc;
+  border-radius: 10px;
+}
+.qr-img {
+  width: 200px;
+  height: 200px;
+  image-rendering: pixelated;
+  background: #fff;
+  border-radius: 8px;
+}
+.qr-hint {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 6px;
+}
+.pickup-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding: 6px 10px;
+  background: #fff;
+  border: 1px dashed #94a3b8;
+  border-radius: 6px;
+  display: inline-block;
+  margin-top: 6px;
+}
+
+/* Вкладки активные/история */
+.history-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.history-tabs a {
+  padding: 8px 14px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 600;
+  color: #1e293b;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+}
+.history-tabs a.active {
+  background: #2563eb;
+  color: #fff;
+  border-color: #2563eb;
+}
+
+/* Выдача заказов (staff_pickup) */
+.scanner-box {
+  background: #fff;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.scanner-box h2 { margin-top: 0; }
+.manual-code {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 8px;
+}
+.manual-code input {
+  flex: 1 1 240px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 16px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.pickup-result {
+  background: #fff;
+  border: 2px solid #16a34a;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  display: none;
+}
+.pickup-result.error {
+  border-color: #dc2626;
+}
+.pickup-result .order-head { margin-bottom: 8px; }
+.pickup-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.camera-preview {
+  width: 100%;
+  max-width: 400px;
+  border-radius: 10px;
+  background: #000;
+  display: none;
+}
+
+/* Брак (admin_defective) */
+.defect-card {
+  background: #fff;
+  border: 1px solid #fecaca;
+  border-left: 4px solid #dc2626;
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.defect-card .defect-name { font-weight: 700; }
+.defect-card .defect-meta { font-size: 13px; color: #64748b; margin-top: 4px; }
+
+/* Пустое состояние */
+.empty {
+  color: #64748b;
+  padding: 20px;
+  text-align: center;
+  background: #fff;
+  border-radius: 10px;
 }
