@@ -7,3 +7,4 @@ psycopg2-binary==2.9.13
 psycopg[binary]==3.3.4
 google-auth
 requests
+qrcode[pil]==7.4.2
