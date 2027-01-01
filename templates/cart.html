@@ -19,6 +19,8 @@
   {% endfor %}
 </table>
 <p class="total"><b>Итого: {{ total }} ₽</b></p>
+
+{% if current_user.is_authenticated %}
   <form method="post" action="{{ url_for('checkout') }}" class="form" id="checkout-form">
     <h3>Способ получения</h3>
     <label>
@@ -90,6 +92,16 @@
     document.getElementById('change-from-block').style.display = checked ? 'block' : 'none';
   }
   </script>
+{% else %}
+  <div class="card">
+    <p style="margin-bottom:12px;">Чтобы оформить заказ, войдите в аккаунт или зарегистрируйтесь. <b>Корзина сохранится.</b></p>
+    <div class="buttons" style="justify-content:flex-start; gap:8px;">
+      <a class="btn" href="{{ url_for('login', next=url_for('cart')) }}">Войти</a>
+      <a class="btn secondary" href="{{ url_for('register') }}">Регистрация</a>
+    </div>
+  </div>
+{% endif %}
+
 {% else %}
 <p>Корзина пуста. <a href="{{ url_for('shop') }}">Перейти в магазин</a></p>
 {% endif %}
