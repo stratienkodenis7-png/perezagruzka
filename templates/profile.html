@@ -2,6 +2,145 @@
 {% block content %}
 <h1>Профиль</h1>
 
+{# === БЛОК ВЕРИФИКАЦИИ === #}
+<div class="verify-card" style="background:#fff;border-radius:10px;padding:16px;margin-bottom:16px;
+  border-left:4px solid {% if current_user.verification_status == 'verified' %}#16a34a{% elif current_user.verification_status == 'pending' %}#ca8a04{% else %}#eab308{% endif %};">
+
+  {% if current_user.verification_status == 'verified' %}
+    <strong style="color:#16a34a;">✓ Аккаунт подтверждён</strong>
+    {% if current_user.email_verified and current_user.email %}
+      <div style="font-size:13px;color:#64748b;margin-top:4px;">Почта: {{ current_user.email }}</div>
+    {% endif %}
+    {% if current_user.telegram_verified %}
+      <div style="font-size:13px;color:#64748b;">Telegram привязан (ID: {{ current_user.telegram_id }})</div>
+    {% endif %}
+
+  {% elif current_user.verification_status == 'pending' %}
+    <strong style="color:#ca8a04;">⏳ Ожидаем подтверждение</strong>
+    {% if current_user.verify_channel %}
+      <div style="font-size:13px;color:#64748b;margin-top:4px;">
+        Код отправлен через
+        {% if current_user.verify_channel == 'email' %}почту
+        {% elif current_user.verify_channel == 'telegram' %}Telegram
+        {% elif current_user.verify_channel == 'sms' %}SMS
+        {% else %}{{ current_user.verify_channel }}{% endif %}
+      </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('verify_confirm') }}" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:end;">
+      <label style="display:grid;gap:4px;font-size:14px;">Код из сообщения
+        <input name="code" placeholder="6 цифр" maxlength="10" required
+               style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:15px;
+                      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;letter-spacing:2px;width:140px;">
+      </label>
+      <button class="btn" type="submit">Подтвердить</button>
+    </form>
+
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <button id="bypass-btn" class="btn secondary" type="button" disabled>Войти без подтверждения</button>
+      <span id="bypass-timer" style="font-size:13px;color:#64748b;"></span>
+    </div>
+    <form id="bypass-form" method="post" action="{{ url_for('verify_bypass') }}" style="display:none;"></form>
+
+    <div style="margin-top:12px;font-size:13px;color:#64748b;">
+      Не пришёл код?
+      <form method="post" action="{{ url_for('verify_send') }}" style="display:inline;">
+        <input type="hidden" name="channel" value="email">
+        <button class="btn small" type="submit" style="margin-left:4px;">Ещё раз на почту</button>
+      </form>
+      <form method="post" action="{{ url_for('verify_send') }}" style="display:inline;">
+        <input type="hidden" name="channel" value="telegram">
+        <button class="btn small" type="submit">В Telegram</button>
+      </form>
+      <form method="post" action="{{ url_for('verify_send') }}" style="display:inline;">
+        <input type="hidden" name="channel" value="sms">
+        <button class="btn small" type="submit">SMS</button>
+      </form>
+    </div>
+
+  {% elif current_user.verification_status == 'manual_review' %}
+    <strong style="color:#ea580c;">⚠ На проверке у сотрудника</strong>
+    <div style="font-size:13px;color:#64748b;margin-top:4px;">
+      Вы можете пользоваться сайтом и корзиной. Сотрудники проверят аккаунт в ближайшее время.
+      Пока идёт проверка — оформление заказа и заявки на ремонт недоступны.
+    </div>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+      <form method="post" action="{{ url_for('verify_send') }}" style="display:inline;">
+        <input type="hidden" name="channel" value="email">
+        <button class="btn small" type="submit">Подтвердить почтой</button>
+      </form>
+      <form method="post" action="{{ url_for('verify_send') }}" style="display:inline;">
+        <input type="hidden" name="channel" value="telegram">
+        <button class="btn small" type="submit">Подтвердить в Telegram</button>
+      </form>
+      <form method="post" action="{{ url_for('verify_send') }}" style="display:inline;">
+        <input type="hidden" name="channel" value="sms">
+        <button class="btn small" type="submit">Подтвердить SMS</button>
+      </form>
+    </div>
+
+  {% else %}
+    <strong style="color:#eab308;">⚠ Аккаунт не подтверждён</strong>
+    <div style="font-size:13px;color:#64748b;margin-top:4px;">
+      Подтвердите аккаунт, чтобы оформлять заказы и заявки на ремонт.
+      Просматривать сайт, магазин и корзину можно и без подтверждения.
+    </div>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+      <form method="post" action="{{ url_for('verify_send') }}" style="display:inline;">
+        <input type="hidden" name="channel" value="telegram">
+        <button class="btn" type="submit">Telegram</button>
+      </form>
+      <form method="post" action="{{ url_for('verify_send') }}" style="display:inline;">
+        <input type="hidden" name="channel" value="email">
+        <button class="btn" type="submit">Почта</button>
+      </form>
+      <form method="post" action="{{ url_for('verify_send') }}" style="display:inline;">
+        <input type="hidden" name="channel" value="sms">
+        <button class="btn" type="submit">SMS</button>
+      </form>
+    </div>
+    <div style="font-size:12px;color:#94a3b8;margin-top:8px;">
+      Убедитесь, что в профиле указаны email, телефон или Telegram ID.
+    </div>
+  {% endif %}
+</div>
+
+{% if current_user.verification_status == 'pending' and current_user.verify_sent_at %}
+<script>
+(function() {
+  var sentAt = {{ (current_user.verify_sent_at.timestamp() * 1000) | int }};
+  var bypassAfter = 60000; // 60 секунд
+  var btn = document.getElementById('bypass-btn');
+  var timer = document.getElementById('bypass-timer');
+  var form = document.getElementById('bypass-form');
+
+  function update() {
+    var now = Date.now();
+    var elapsed = now - sentAt;
+    var remaining = bypassAfter - elapsed;
+    if (remaining <= 0) {
+      btn.disabled = false;
+      timer.textContent = '';
+      return;
+    }
+    var s = Math.ceil(remaining / 1000);
+    timer.textContent = 'Вход без подтверждения через ' + s + ' сек';
+    setTimeout(update, 500);
+  }
+
+  btn.addEventListener('click', function() {
+    if (confirm('Войти без подтверждения? Сотрудник проверит аккаунт вручную, но пока оформление заказа будет недоступно.')) {
+      form.submit();
+    }
+  });
+
+  update();
+})();
+</script>
+{% endif %}
+
+{# === ОСНОВНАЯ ФОРМА ПРОФИЛЯ === #}
+
 {% if current_user.avatar %}
   <div style="margin-bottom:16px;">
     <img src="{{ current_user.avatar }}" alt="Аватар" style="width:120px;height:120px;object-fit:cover;border-radius:50%;">
@@ -17,6 +156,12 @@
   </label>
   <label>Телефон
     <input name="phone" value="{{ current_user.phone or '' }}" placeholder="+7...">
+  </label>
+  <label>Email
+    <input name="email" type="email" value="{{ current_user.email or '' }}" placeholder="example@mail.ru">
+  </label>
+  <label>Telegram ID
+    <input name="telegram_id" value="{{ current_user.telegram_id or '' }}" placeholder="узнать: @userinfobot">
   </label>
   <label>Дата рождения
     <input name="birth_date" type="date" value="{{ current_user.birth_date.isoformat() if current_user.birth_date else '' }}">
