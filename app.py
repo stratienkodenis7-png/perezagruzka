@@ -229,11 +229,124 @@ def get_or_create_pickup_code(order):
     """Ежедневная ротация кода выдачи. Возвращает актуальный код."""
     today = date.today()
     if (not order.pickup_code) or (order.pickup_code_date != today):
-        suffix = secrets.token_hex(2).upper()  # 4 hex-символа
+        suffix = secrets.token_hex(2).upper()
         order.pickup_code = f"ORD-{order.id}-{suffix}"
         order.pickup_code_date = today
         db.session.commit()
     return order.pickup_code
+
+# ============ ГОСТЕВАЯ КОРЗИНА ============
+
+def get_cart():
+    """Возвращает dict {product_id: qty} — из БД (авторизованный) или session (анонимный)."""
+    if current_user.is_authenticated:
+        result = {}
+        for it in CartItem.query.filter_by(user_id=current_user.id).all():
+            result[it.product_id] = it.quantity
+        return result
+    guest = session.get('guest_cart') or {}
+    out = {}
+    for k, v in guest.items():
+        try:
+            out[int(k)] = int(v)
+        except (ValueError, TypeError):
+            continue
+    return out
+
+def _save_guest_cart(cart):
+    session['guest_cart'] = {str(k): int(v) for k, v in cart.items() if v > 0}
+    session.modified = True
+
+def cart_add_item(product_id, qty=1):
+    if current_user.is_authenticated:
+        item = CartItem.query.filter_by(user_id=current_user.id, product_id=product_id).first()
+        if item:
+            item.quantity += qty
+        else:
+            item = CartItem(user_id=current_user.id, product_id=product_id, quantity=qty)
+            db.session.add(item)
+        db.session.commit()
+        return item.quantity
+    cart = get_cart()
+    cart[product_id] = cart.get(product_id, 0) + qty
+    _save_guest_cart(cart)
+    return cart[product_id]
+
+def cart_set_item(product_id, qty):
+    if current_user.is_authenticated:
+        item = CartItem.query.filter_by(user_id=current_user.id, product_id=product_id).first()
+        if qty <= 0:
+            if item:
+                db.session.delete(item)
+                db.session.commit()
+            return 0
+        if item:
+            item.quantity = qty
+        else:
+            db.session.add(CartItem(user_id=current_user.id, product_id=product_id, quantity=qty))
+        db.session.commit()
+        return qty
+    cart = get_cart()
+    if qty <= 0:
+        cart.pop(product_id, None)
+    else:
+        cart[product_id] = qty
+    _save_guest_cart(cart)
+    return max(0, qty)
+
+def cart_remove_item(product_id):
+    if current_user.is_authenticated:
+        item = CartItem.query.filter_by(user_id=current_user.id, product_id=product_id).first()
+        if item:
+            db.session.delete(item)
+            db.session.commit()
+        return
+    cart = get_cart()
+    cart.pop(product_id, None)
+    _save_guest_cart(cart)
+
+def cart_clear():
+    if current_user.is_authenticated:
+        CartItem.query.filter_by(user_id=current_user.id).delete()
+        db.session.commit()
+    else:
+        _save_guest_cart({})
+
+def migrate_guest_cart_to_user(user_id):
+    """Переносит гостевую корзину из session в CartItem после входа/регистрации."""
+    guest = session.get('guest_cart')
+    if not guest:
+        return
+    for pid_str, qty in guest.items():
+        try:
+            pid = int(pid_str)
+            q = int(qty)
+        except (ValueError, TypeError):
+            continue
+        if q <= 0:
+            continue
+        product = db.session.get(Product, pid)
+        if not product or product.is_defective:
+            continue
+        existing = CartItem.query.filter_by(user_id=user_id, product_id=pid).first()
+        if existing:
+            existing.quantity += q
+        else:
+            db.session.add(CartItem(user_id=user_id, product_id=pid, quantity=q))
+    db.session.commit()
+    session.pop('guest_cart', None)
+
+
+class CartLine:
+    """Строка корзины для шаблона. .id == product_id (совместимость с cart.html)."""
+    __slots__ = ('product', 'quantity', 'product_id', 'id')
+    def __init__(self, product, quantity, product_id):
+        self.product = product
+        self.quantity = quantity
+        self.product_id = product_id
+        self.id = product_id
+
+# ============ БАЗОВЫЕ МАРШРУТЫ ============
 
 @app.route("/", methods=["GET", "HEAD"])
 def index():
@@ -291,17 +404,13 @@ def shop():
     products = q.all()
     categories = [c[0] for c in db.session.query(Product.category).filter(Product.is_defective == False).distinct()]
 
-    cart_qty = {}
-    if current_user.is_authenticated:
-        for item in CartItem.query.filter_by(user_id=current_user.id).all():
-            cart_qty[item.product_id] = item.quantity
+    cart_qty = get_cart()
 
     return render_template("shop.html", products=products,
                            categories=categories, cart_qty=cart_qty,
                            staff=is_staff())
 
 @app.route("/cart/add/<int:product_id>", methods=["POST"])
-@login_required
 def cart_add(product_id):
     product = db.session.get(Product, product_id)
     if not product or product.is_defective:
@@ -309,62 +418,47 @@ def cart_add(product_id):
             return {"ok": False, "error": "not found"}, 404
         flash("Товар не найден", "error")
         return redirect(url_for("shop"))
-    item = CartItem.query.filter_by(user_id=current_user.id, product_id=product_id).first()
-    if item:
-        item.quantity += 1
-    else:
-        db.session.add(CartItem(user_id=current_user.id, product_id=product_id, quantity=1))
-    db.session.commit()
-    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-        return {"ok": True, "qty": item.quantity if item else 1}
-    return redirect(request.referrer or url_for("shop"))
-
-@app.route("/cart/set/<int:product_id>", methods=["POST"])
-@login_required
-def cart_set(product_id):
-    qty = int(request.form.get("quantity", 1))
-    item = CartItem.query.filter_by(user_id=current_user.id, product_id=product_id).first()
-    if qty <= 0:
-        if item:
-            db.session.delete(item)
-    else:
-        if item:
-            item.quantity = qty
-        else:
-            db.session.add(CartItem(user_id=current_user.id, product_id=product_id, quantity=qty))
-    db.session.commit()
+    qty = cart_add_item(product_id, 1)
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return {"ok": True, "qty": qty}
     return redirect(request.referrer or url_for("shop"))
 
+@app.route("/cart/set/<int:product_id>", methods=["POST"])
+def cart_set(product_id):
+    qty = int(request.form.get("quantity", 1))
+    cart_set_item(product_id, qty)
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return {"ok": True, "qty": max(0, qty)}
+    return redirect(request.referrer or url_for("shop"))
+
 @app.route("/buy-now/<int:product_id>", methods=["GET", "POST"])
-@login_required
 def buy_now(product_id):
     product = db.session.get(Product, product_id)
     if not product or product.stock == 0 or product.is_defective:
         flash("Товар недоступен", "error")
         return redirect(url_for("shop"))
-    CartItem.query.filter_by(user_id=current_user.id).delete()
-    db.session.add(CartItem(user_id=current_user.id, product_id=product_id, quantity=1))
-    db.session.commit()
+    cart_clear()
+    cart_add_item(product_id, 1)
     return redirect(url_for("cart"))
 
 @app.route("/cart")
-@login_required
 def cart():
-    items = CartItem.query.filter_by(user_id=current_user.id).all()
-    total = sum(product_price_for(i.product) * i.quantity for i in items)
+    cart_dict = get_cart()
+    items = []
+    for pid, qty in cart_dict.items():
+        p = db.session.get(Product, pid)
+        if not p or p.is_defective:
+            continue
+        items.append(CartLine(p, qty, pid))
+    total = sum(product_price_for(it.product) * it.quantity for it in items)
     return render_template("cart.html", items=items, total=total,
                            staff=is_staff(),
                            price_for=lambda p: product_price_for(p))
 
 @app.route("/cart/remove/<int:item_id>", methods=["POST"])
-@login_required
 def cart_remove(item_id):
-    item = db.session.get(CartItem, item_id)
-    if item and item.user_id == current_user.id:
-        db.session.delete(item)
-        db.session.commit()
+    # item_id фактически равен product_id (для совместимости с cart.html)
+    cart_remove_item(item_id)
     return redirect(url_for("cart"))
 
 @app.route("/checkout", methods=["POST"])
@@ -439,6 +533,7 @@ def register():
             db.session.commit()
             session["app_mode"] = "client"
             login_user(user)
+            migrate_guest_cart_to_user(user.id)
             return redirect(url_for("index"))
     return render_template("register.html")
 
@@ -461,6 +556,7 @@ def login():
                     return render_template("login.html", app_mode=app_mode)
             session["app_mode"] = "staff" if app_mode == "staff" else "client"
             login_user(user)
+            migrate_guest_cart_to_user(user.id)
             if app_mode == "staff":
                 return redirect(url_for("staff"))
             return redirect(request.args.get("next") or url_for("index"))
