@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% block title %}Выдача заказов — Перезагрузка{% endblock %}
+{% block content %}
+<h1>Выдача заказов</h1>
+
+<div class="scanner-box">
+  <h2>Найти заказ по коду</h2>
+  <div class="manual-code">
+    <input id="code-input" type="text" placeholder="ORD-123-A7B3" autocomplete="off" autocapitalize="characters">
+    <button class="btn" id="find-btn" type="button">Найти</button>
+    <button class="btn secondary" id="scan-btn" type="button">Сканировать QR</button>
+  </div>
+  <div class="qr-hint" style="margin-top:6px;">
+    Ручной ввод — всегда работает. Сканер — на телефоне (Chrome/Android).
+  </div>
+  <video id="camera-preview" class="camera-preview" playsinline muted></video>
+  <div id="scan-error" class="flash error" style="display:none;margin-top:8px;"></div>
+</div>
+
+<div id="pickup-result" class="pickup-result">
+  <div class="order-head">
+    <strong id="res-title">Заказ</strong>
+    <span class="order-status ready">Готов к выдаче</span>
+  </div>
+  <div id="res-body"></div>
+  <div class="pickup-actions">
+    <button class="btn" id="issue-btn" type="button">Выдать</button>
+    <button class="btn secondary" id="reject-notfit-btn" type="button">Отказ: не подошёл</button>
+    <button class="btn danger" id="reject-defect-btn" type="button">Отказ: брак</button>
+    <button class="btn secondary" id="cancel-btn" type="button">Отмена</button>
+  </div>
+</div>
+
+<h2>Ожидают выдачи</h2>
+{% if ready %}
+  <table class="table">
+    <thead>
+      <tr>
+        <th>№</th>
+        <th>Клиент</th>
+        <th>Сумма</th>
+        <th>Способ</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for o in ready %}
+        <tr>
+          <td>{{ o.id }}</td>
+          <td>{{ o.full_name or o.phone or '—' }}</td>
+          <td>{{ o.total }} ₽</td>
+          <td>{{ 'Самовывоз' if o.delivery_method == 'pickup' else 'Доставка' }}</td>
+          <td>
+            <button class="btn small" type="button" onclick="openOrder({{ o.id }})">Открыть</button>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <div class="empty">Заказов, ожидающих выдачи, нет.</div>
+{% endif %}
+
+<div style="margin-top:16px;">
+  <a class="btn secondary" href="{{ url_for('staff') }}">← В панель</a>
+</div>
+
+<script>
+let currentOrder = null;
+
+const codeInput = document.getElementById('code-input');
+const findBtn = document.getElementById('find-btn');
+const resultBox = document.getElementById('pickup-result');
+const resTitle = document.getElementById('res-title');
+const resBody = document.getElementById('res-body');
+const scanErr = document.getElementById('scan-error');
+
+function showError(msg) {
+  scanErr.textContent = msg;
+  scanErr.style.display = 'block';
+}
+function hideError() {
+  scanErr.style.display = 'none';
+}
+
+function renderOrder(order) {
+  currentOrder = order;
+  resTitle.textContent = 'Заказ №' + order.id;
+  let html = '';
+  html += '<div class="order-meta">Клиент: <b>' + (order.full_name || '—') + '</b></div>';
+  html += '<div class="order-meta">Телефон: ' + (order.phone || '—') + '</div>';
+  html += '<div class="order-meta">Сумма: <b>' + order.total + ' ₽</b></div>';
+  html += '<div class="order-meta">';
+  if (order.delivery_method === 'pickup') {
+    html += 'Самовывоз: ' + (order.pickup_address || '—');
+  } else {
+    html += 'Доставка: ' + (order.address || '—');
+  }
+  html += '</div>';
+  html += '<div class="order-items"><b>Товары:</b><ul>';
+  order.items.forEach(function(it) {
+    html += '<li>' + it.name + ' × ' + it.qty + ' — ' + it.price + ' ₽</li>';
+  });
+  html += '</ul></div>';
+  resBody.innerHTML = html;
+  resultBox.style.display = 'block';
+  resultBox.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+function hideResult() {
+  currentOrder = null;
+  resultBox.style.display = 'none';
+}
+
+async function findOrder(code) {
+  hideError();
+  code = (code || '').trim().toUpperCase();
+  if (!code) { showError('Введите код'); return; }
+  try {
+    const r = await fetch('/staff/pickup/find', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({code: code})
+    });
+    const data = await r.json();
+    if (!data.ok) { showError(data.error || 'Не найдено'); hideResult(); return; }
+    renderOrder(data.order);
+  } catch (e) {
+    showError('Ошибка сети: ' + e.message);
+  }
+}
+
+findBtn.addEventListener('click', function() { findOrder(codeInput.value); });
+codeInput.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') { e.preventDefault(); findOrder(codeInput.value); }
+});
+
+// Открыть заказ из таблицы (по id → ищем по коду? нет — просто показываем через find по коду нельзя).
+// Для таблицы используем отдельный вызов: подставляем код через find? Нет — проще: открываем список готовых через API по id.
+// Но у нас нет отдельного endpoint — поэтому просто подставляем в input и ждём? 
+// Лучше: добавим поиск по id через тот же find, но по коду мы не знаем код.
+// Решение: в таблице кнопка «Открыть» — скроллим к полю и фокусируем, а сотрудник вводит код с QR/экрана клиента.
+// Но удобнее — открыть сразу по id. Добавим простой endpoint? Пока оставим: кнопка фокусирует поле.
+window.openOrder = function(id) {
+  codeInput.focus();
+  codeInput.placeholder = 'Введите код заказа №' + id;
+  window.scrollTo({top: 0, behavior: 'smooth'});
+};
+
+async function issueOrder() {
+  if (!currentOrder) return;
+  if (!confirm('Выдать заказ №' + currentOrder.id + '?')) return;
+  const r = await fetch('/staff/pickup/issue', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({order_id: currentOrder.id})
+  });
+  const data = await r.json();
+  if (data.ok) { alert('Заказ выдан'); location.reload(); }
+  else { showError(data.error || 'Ошибка'); }
+}
+
+async function rejectOrder(reason) {
+  if (!currentOrder) return;
+  const label = reason === 'defect' ? 'брак (товар снимется с витрины)' : 'товар не подошёл';
+  if (!confirm('Отказ по заказу №' + currentOrder.id + ': ' + label + '?')) return;
+  const r = await fetch('/staff/pickup/reject', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({order_id: currentOrder.id, reason: reason})
+  });
+  const data = await r.json();
+  if (data.ok) { alert('Отказ оформлен'); location.reload(); }
+  else { showError(data.error || 'Ошибка'); }
+}
+
+document.getElementById('issue-btn').addEventListener('click', issueOrder);
+document.getElementById('reject-notfit-btn').addEventListener('click', function() { rejectOrder('not_fit'); });
+document.getElementById('reject-defect-btn').addEventListener('click', function() { rejectOrder('defect'); });
+document.getElementById('cancel-btn').addEventListener('click', hideResult);
+
+// ===== Заготовка камеры (BarcodeDetector) =====
+const scanBtn = document.getElementById('scan-btn');
+const video = document.getElementById('camera-preview');
+let scanStream = null;
+let scanTimer = null;
+
+async function startScan() {
+  hideError();
+  if (!('BarcodeDetector' in window)) {
+    showError('Сканер не поддерживается на этом устройстве. Используйте ручной ввод.');
+    return;
+  }
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}});
+    video.srcObject = scanStream;
+    video.style.display = 'block';
+    await video.play();
+    const detector = new BarcodeDetector({formats: ['qr_code']});
+    scanTimer = setInterval(async function() {
+      try {
+        const codes = await detector.detect(video);
+        if (codes && codes.length > 0) {
+          const val = codes[0].rawValue;
+          stopScan();
+          codeInput.value = val;
+          findOrder(val);
+        }
+      } catch (e) { /* ignore */ }
+    }, 300);
+  } catch (e) {
+    showError('Не удалось открыть камеру: ' + e.message);
+  }
+}
+
+function stopScan() {
+  if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+  if (scanStream) {
+    scanStream.getTracks().forEach(function(t) { t.stop(); });
+    scanStream = null;
+  }
+  video.style.display = 'none';
+}
+
+scanBtn.addEventListener('click', function() {
+  if (scanStream) { stopScan(); }
+  else { startScan(); }
+});
+</script>
+{% endblock %}
