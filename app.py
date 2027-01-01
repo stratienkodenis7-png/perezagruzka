@@ -1,8 +1,11 @@
 import os
+import io
 import json as json_lib
 import urllib.request
 import urllib.parse
 import uuid
+import secrets
+import qrcode
 
 import requests
 from google.oauth2 import service_account
@@ -27,13 +30,14 @@ def send_telegram(message):
 
 from functools import wraps
 from flask import (Flask, render_template, request, redirect,
-                   url_for, flash, send_from_directory, current_app, session)
+                   url_for, flash, send_from_directory, current_app, session,
+                   Response)
 from flask_login import (LoginManager, login_user, logout_user,
                          login_required, current_user)
 from werkzeug.security import generate_password_hash, check_password_hash
 from models import db, User, RepairOrder, Product, CartItem, Order, OrderItem, SupportMessage, PushToken
 from sqlalchemy import or_
-from datetime import datetime
+from datetime import datetime, date
 
 app = Flask(__name__)
 
@@ -221,6 +225,16 @@ def product_price_for(product, user=None):
         return product.price_staff
     return product.price
 
+def get_or_create_pickup_code(order):
+    """Ежедневная ротация кода выдачи. Возвращает актуальный код."""
+    today = date.today()
+    if (not order.pickup_code) or (order.pickup_code_date != today):
+        suffix = secrets.token_hex(2).upper()  # 4 hex-символа
+        order.pickup_code = f"ORD-{order.id}-{suffix}"
+        order.pickup_code_date = today
+        db.session.commit()
+    return order.pickup_code
+
 @app.route("/", methods=["GET", "HEAD"])
 def index():
     return render_template("index.html")
@@ -271,11 +285,11 @@ def repair_track():
 @app.route("/shop")
 def shop():
     category = request.args.get("category")
-    q = Product.query
+    q = Product.query.filter_by(is_defective=False)
     if category:
         q = q.filter_by(category=category)
     products = q.all()
-    categories = [c[0] for c in db.session.query(Product.category).distinct()]
+    categories = [c[0] for c in db.session.query(Product.category).filter(Product.is_defective == False).distinct()]
 
     cart_qty = {}
     if current_user.is_authenticated:
@@ -290,7 +304,7 @@ def shop():
 @login_required
 def cart_add(product_id):
     product = db.session.get(Product, product_id)
-    if not product:
+    if not product or product.is_defective:
         if request.headers.get("X-Requested-With") == "XMLHttpRequest":
             return {"ok": False, "error": "not found"}, 404
         flash("Товар не найден", "error")
@@ -327,7 +341,7 @@ def cart_set(product_id):
 @login_required
 def buy_now(product_id):
     product = db.session.get(Product, product_id)
-    if not product or product.stock == 0:
+    if not product or product.stock == 0 or product.is_defective:
         flash("Товар недоступен", "error")
         return redirect(url_for("shop"))
     CartItem.query.filter_by(user_id=current_user.id).delete()
@@ -488,7 +502,9 @@ def profile():
         db.session.commit()
         flash("Профиль обновлён", "success")
         return redirect(url_for("profile"))
-    return render_template("profile.html")
+
+    active_orders = Order.query.filter_by(user_id=current_user.id, archived=False).order_by(Order.id.desc()).all()
+    return render_template("profile.html", active_orders=active_orders)
 
 @app.route("/profile/delete", methods=["POST"])
 @login_required
@@ -528,6 +544,158 @@ def push_test():
         return {"ok": False, "error": "no tokens for current user"}, 400
     sent = send_push(current_user.id, "Тестовое уведомление", "Это тестовый push из Перезагрузки", url="/")
     return {"ok": sent > 0, "tokens": len(tokens), "sent": sent}
+
+# ============ МОИ ЗАКАЗЫ + QR ============
+
+@app.route("/my-orders")
+@login_required
+def my_orders():
+    active = Order.query.filter_by(user_id=current_user.id, archived=False).order_by(Order.id.desc()).all()
+    history = Order.query.filter(Order.user_id == current_user.id).filter(
+        or_(Order.archived == True, Order.status == "issued")
+    ).order_by(Order.id.desc()).all()
+    show_history = request.args.get("history") == "1"
+    # для активных заказов в статусе ready — обновляем/создаём код
+    codes = {}
+    for o in active:
+        if o.status == "ready":
+            codes[o.id] = get_or_create_pickup_code(o)
+    return render_template("my_orders.html",
+                           active=active, history=history,
+                           show_history=show_history, codes=codes)
+
+@app.route("/qr/<int:order_id>")
+@login_required
+def qr(order_id):
+    order = db.session.get(Order, order_id)
+    if not order:
+        return "Not found", 404
+    # Доступ: владелец заказа или сотрудник
+    if order.user_id != current_user.id and not is_staff():
+        return "Forbidden", 403
+    if order.status != "ready":
+        return "QR доступен только для заказов в статусе 'ready'", 400
+    code = get_or_create_pickup_code(order)
+    img = qrcode.make(code)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return Response(buf.getvalue(), mimetype="image/png",
+                    headers={"Cache-Control": "no-store"})
+
+# ============ ВЫДАЧА ЗАКАЗОВ (СОТРУДНИК) ============
+
+@app.route("/staff/pickup")
+@role_required("master", "manager", "admin", "owner")
+def staff_pickup():
+    ready = Order.query.filter_by(status="ready", archived=False).order_by(Order.id.desc()).all()
+    return render_template("staff_pickup.html", ready=ready, current_user=current_user)
+
+@app.route("/staff/pickup/find", methods=["POST"])
+@role_required("master", "manager", "admin", "owner")
+def staff_pickup_find():
+    data = request.get_json(silent=True) or {}
+    code = (data.get("code") or "").strip().upper()
+    if not code:
+        return {"ok": False, "error": "Пустой код"}, 400
+    order = Order.query.filter_by(pickup_code=code).first()
+    if not order:
+        return {"ok": False, "error": "Код не найден"}, 404
+    if order.status != "ready":
+        return {"ok": False, "error": f"Заказ в статусе '{order.status}', а не 'ready'"}, 400
+    if order.pickup_code_date != date.today():
+        return {"ok": False, "error": "Код устарел — попросите клиента обновить QR"}, 400
+    items = [{
+        "name": i.product.name if i.product else "—",
+        "qty": i.quantity,
+        "price": i.price,
+    } for i in order.items]
+    return {
+        "ok": True,
+        "order": {
+            "id": order.id,
+            "total": order.total,
+            "full_name": order.full_name or "",
+            "phone": order.phone or "",
+            "delivery_method": order.delivery_method,
+            "pickup_address": order.pickup_address or "",
+            "address": order.address or "",
+            "items": items,
+        }
+    }
+
+@app.route("/staff/pickup/issue", methods=["POST"])
+@role_required("master", "manager", "admin", "owner")
+def staff_pickup_issue():
+    data = request.get_json(silent=True) or {}
+    order_id = data.get("order_id")
+    order = db.session.get(Order, int(order_id)) if order_id else None
+    if not order:
+        return {"ok": False, "error": "Заказ не найден"}, 404
+    if order.status != "ready":
+        return {"ok": False, "error": "Заказ не в статусе ready"}, 400
+    order.status = "issued"
+    order.archived = True
+    order.last_status_by = current_user.username
+    db.session.commit()
+    if order.user_id:
+        try:
+            send_push(order.user_id, "Заказ выдан",
+                      f"Заказ №{order.id} выдан. Спасибо!",
+                      url="/my-orders")
+        except Exception as e:
+            print("push issued error:", e)
+    send_telegram(f"✅ <b>Заказ №{order.id} выдан</b>\n"
+                  f"Сотрудник: {current_user.username}")
+    return {"ok": True}
+
+@app.route("/staff/pickup/reject", methods=["POST"])
+@role_required("master", "manager", "admin", "owner")
+def staff_pickup_reject():
+    data = request.get_json(silent=True) or {}
+    order_id = data.get("order_id")
+    reason = (data.get("reason") or "not_fit").strip()
+    order = db.session.get(Order, int(order_id)) if order_id else None
+    if not order:
+        return {"ok": False, "error": "Заказ не найден"}, 404
+    if reason not in ("not_fit", "defect"):
+        return {"ok": False, "error": "Неверная причина"}, 400
+
+    order.status = "issued"  # уходит в архив
+    order.archived = True
+    order.last_status_by = current_user.username
+
+    if reason == "defect":
+        # Все товары заказа помечаем браком и снимаем с витрины
+        for oi in order.items:
+            if oi.product:
+                oi.product.is_defective = True
+                oi.product.stock = 0
+
+    db.session.commit()
+
+    reason_text = "Товар не подошёл" if reason == "not_fit" else "Брак"
+    if order.user_id:
+        try:
+            send_push(order.user_id, "Заказ отклонён",
+                      f"Заказ №{order.id}: {reason_text}",
+                      url="/my-orders")
+        except Exception as e:
+            print("push reject error:", e)
+    send_telegram(f"❌ <b>Отказ по заказу №{order.id}</b>\n"
+                  f"Причина: {reason_text}\n"
+                  f"Сотрудник: {current_user.username}")
+    return {"ok": True, "reason": reason}
+
+# ============ АДМИН: БРАК ============
+
+@app.route("/admin/defective")
+@admin_required
+def admin_defective():
+    products = Product.query.filter_by(is_defective=True).order_by(Product.id.desc()).all()
+    return render_template("admin_defective.html", products=products)
+
+# ============ АДМИНКА ============
 
 @app.route("/admin")
 @admin_required
@@ -738,7 +906,7 @@ def admin_order_status(oid):
             if address:
                 body += f" по адресу: {address}"
             try:
-                send_push(order.user_id, "Заказ готов", body, url="/cart")
+                send_push(order.user_id, "Заказ готов", body, url="/my-orders")
             except Exception as e:
                 print("push order error:", e)
     return redirect(request.referrer or url_for("admin_orders"))
@@ -876,9 +1044,12 @@ with app.app_context():
         "ALTER TABLE orders ADD COLUMN last_status_by VARCHAR(80)",
         "ALTER TABLE products ADD COLUMN price_staff FLOAT",
         "ALTER TABLE users ADD COLUMN is_blocked BOOLEAN DEFAULT FALSE",
+        "ALTER TABLE orders ADD COLUMN pickup_code VARCHAR(20)",
+        "ALTER TABLE orders ADD COLUMN pickup_code_date DATE",
+        "ALTER TABLE products ADD COLUMN is_defective BOOLEAN DEFAULT FALSE",
     ]:
         try:
-            db.session.execute(sql)
+            db.session.execute(text(sql))
             db.session.commit()
         except Exception:
             db.session.rollback()
