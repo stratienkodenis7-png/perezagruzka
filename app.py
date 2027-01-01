@@ -28,6 +28,75 @@ def send_telegram(message):
     except Exception as e:
         print("Telegram error:", e)
 
+def send_telegram_to_user(telegram_id, text):
+    if not TELEGRAM_TOKEN or not telegram_id:
+        return False
+    try:
+        url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
+        data = urllib.parse.urlencode({
+            "chat_id": telegram_id,
+            "text": text,
+            "parse_mode": "HTML"
+        }).encode()
+        urllib.request.urlopen(url, data=data, timeout=5)
+        return True
+    except Exception as e:
+        print("Telegram user error:", e)
+        return False
+
+def send_email_brevo(to_email, subject, html):
+    api_key = os.environ.get("BREVO_API_KEY", "").strip()
+    if not api_key:
+        print("[EMAIL] BREVO_API_KEY not set, skip")
+        return False
+    from_addr = os.environ.get("SMTP_FROM", "").strip() or "noreply@perezagruzka.onrender.com"
+    payload = {
+        "sender": {"name": "Перезагрузка", "email": from_addr},
+        "to": [{"email": to_email}],
+        "subject": subject,
+        "htmlContent": html,
+    }
+    try:
+        r = requests.post(
+            "https://api.brevo.com/v3/smtp/email",
+            headers={
+                "api-key": api_key,
+                "Content-Type": "application/json",
+                "accept": "application/json",
+            },
+            json=payload,
+            timeout=10,
+        )
+        if r.status_code in (200, 201, 202):
+            return True
+        print("Brevo error:", r.status_code, r.text[:300])
+        return False
+    except Exception as e:
+        print("Brevo exception:", e)
+        return False
+
+def send_sms_smsru(phone, text):
+    api_id = os.environ.get("SMSRU_API_ID", "").strip()
+    if not api_id:
+        print("[SMS] SMSRU_API_ID not set, skip")
+        return False
+    digits = ''.join(filter(str.isdigit, phone))
+    if len(digits) == 11 and digits[0] == '8':
+        digits = '7' + digits[1:]
+    if len(digits) != 11:
+        return False
+    try:
+        r = requests.get(
+            "https://sms.ru/sms/send",
+            params={"api_id": api_id, "to": digits, "msg": text, "json": 1},
+            timeout=10,
+        )
+        data = r.json()
+        return data.get("status") == "OK"
+    except Exception as e:
+        print("SMSRU error:", e)
+        return False
+
 from functools import wraps
 from flask import (Flask, render_template, request, redirect,
                    url_for, flash, send_from_directory, current_app, session,
@@ -37,7 +106,7 @@ from flask_login import (LoginManager, login_user, logout_user,
 from werkzeug.security import generate_password_hash, check_password_hash
 from models import db, User, RepairOrder, Product, CartItem, Order, OrderItem, SupportMessage, PushToken
 from sqlalchemy import or_
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 
 app = Flask(__name__)
 
@@ -186,11 +255,13 @@ def seed_data():
     if not User.query.filter_by(username="admin").first():
         db.session.add(User(username="admin",
             password_hash=generate_password_hash("admin123"),
-            is_admin=True, role="admin"))
+            is_admin=True, role="admin",
+            verification_status="verified"))
     if not User.query.filter_by(username="owner").first():
         db.session.add(User(username="owner",
             password_hash=generate_password_hash("owner123"),
-            is_admin=False, role="owner"))
+            is_admin=False, role="owner",
+            verification_status="verified"))
     if Product.query.count() == 0:
         products = [
             Product(name="Чехол силиконовый iPhone 15", category="Чехлы", price=990, price_staff=790, stock=50,
@@ -226,7 +297,6 @@ def product_price_for(product, user=None):
     return product.price
 
 def get_or_create_pickup_code(order):
-    """Ежедневная ротация кода выдачи. Возвращает актуальный код."""
     today = date.today()
     if (not order.pickup_code) or (order.pickup_code_date != today):
         suffix = secrets.token_hex(2).upper()
@@ -238,7 +308,6 @@ def get_or_create_pickup_code(order):
 # ============ ГОСТЕВАЯ КОРЗИНА ============
 
 def get_cart():
-    """Возвращает dict {product_id: qty} — из БД (авторизованный) или session (анонимный)."""
     if current_user.is_authenticated:
         result = {}
         for it in CartItem.query.filter_by(user_id=current_user.id).all():
@@ -313,7 +382,6 @@ def cart_clear():
         _save_guest_cart({})
 
 def migrate_guest_cart_to_user(user_id):
-    """Переносит гостевую корзину из session в CartItem после входа/регистрации."""
     guest = session.get('guest_cart')
     if not guest:
         return
@@ -338,13 +406,62 @@ def migrate_guest_cart_to_user(user_id):
 
 
 class CartLine:
-    """Строка корзины для шаблона. .id == product_id (совместимость с cart.html)."""
     __slots__ = ('product', 'quantity', 'product_id', 'id')
     def __init__(self, product, quantity, product_id):
         self.product = product
         self.quantity = quantity
         self.product_id = product_id
         self.id = product_id
+
+# ============ ВЕРИФИКАЦИЯ ============
+
+def generate_verify_code():
+    return f"{secrets.randbelow(1000000):06d}"
+
+def _verify_send_logic(channel):
+    u = current_user
+    if channel == "email" and not u.email:
+        flash("Сначала укажите email в профиле.", "error")
+        return
+    if channel == "telegram" and not u.telegram_id:
+        flash("Сначала укажите Telegram ID в профиле (узнать: @userinfobot).", "error")
+        return
+    if channel == "sms" and not u.phone:
+        flash("Сначала укажите телефон в профиле.", "error")
+        return
+
+    code = generate_verify_code()
+    u.verify_code = code
+    u.code_expires = datetime.utcnow() + timedelta(minutes=10)
+    u.verify_sent_at = datetime.utcnow()
+    u.verify_channel = channel
+
+    sent = False
+    if channel == "telegram":
+        sent = send_telegram_to_user(
+            u.telegram_id,
+            f"🔐 Код подтверждения: <b>{code}</b>\nДействует 10 минут."
+        )
+    elif channel == "email":
+        sent = send_email_brevo(
+            u.email,
+            "Код подтверждения — Перезагрузка",
+            f"<p>Ваш код: <b style='font-size:22px;letter-spacing:4px'>{code}</b></p>"
+            f"<p>Действует 10 минут.</p>"
+        )
+    elif channel == "sms":
+        sent = send_sms_smsru(u.phone, f"Перезагрузка: код {code}")
+
+    if sent:
+        u.verification_status = "pending"
+        db.session.commit()
+        ch_name = {"email": "почту", "telegram": "Telegram", "sms": "SMS"}[channel]
+        flash(f"Код отправлен на {ch_name}. Проверьте в течение 10 минут.", "success")
+    else:
+        db.session.commit()
+        flash(f"Не удалось отправить через {channel}. Попробуйте другой канал.", "error")
+        if os.environ.get("VERIFY_DEBUG") == "1":
+            flash(f"[DEBUG] Код: {code}", "success")
 
 # ============ БАЗОВЫЕ МАРШРУТЫ ============
 
@@ -360,6 +477,9 @@ def requisites():
 @login_required
 def repair():
     if request.method == "POST":
+        if current_user.verification_status != "verified":
+            flash("Подтвердите аккаунт, чтобы оставить заявку на ремонт. Перейдите в профиль.", "error")
+            return redirect(url_for("profile"))
         order = RepairOrder(
             customer_name=request.form["customer_name"].strip(),
             phone=normalize_phone(request.form["phone"]),
@@ -457,13 +577,15 @@ def cart():
 
 @app.route("/cart/remove/<int:item_id>", methods=["POST"])
 def cart_remove(item_id):
-    # item_id фактически равен product_id (для совместимости с cart.html)
     cart_remove_item(item_id)
     return redirect(url_for("cart"))
 
 @app.route("/checkout", methods=["POST"])
 @login_required
 def checkout():
+    if current_user.verification_status != "verified":
+        flash("Подтвердите аккаунт, чтобы оформить заказ. Перейдите в профиль.", "error")
+        return redirect(url_for("profile"))
     items = CartItem.query.filter_by(user_id=current_user.id).all()
     if not items:
         flash("Корзина пуста", "error")
@@ -576,6 +698,19 @@ def profile():
     if request.method == "POST":
         current_user.full_name = request.form.get("full_name", "").strip() or None
         current_user.phone = normalize_phone(request.form.get("phone", ""))
+        new_email = (request.form.get("email", "") or "").strip() or None
+        if new_email != current_user.email:
+            current_user.email = new_email
+            current_user.email_verified = False
+            if current_user.verification_status == "verified":
+                current_user.verification_status = "unverified"
+        new_tg = (request.form.get("telegram_id", "") or "").strip() or None
+        if new_tg != current_user.telegram_id:
+            current_user.telegram_id = new_tg
+            current_user.telegram_verified = False
+            if current_user.verification_status == "verified":
+                current_user.verification_status = "unverified"
+
         birth = request.form.get("birth_date", "").strip()
         if birth:
             try:
@@ -599,7 +734,14 @@ def profile():
         flash("Профиль обновлён", "success")
         return redirect(url_for("profile"))
 
+    # Помечаем заказы и сообщения как просмотренные
     active_orders = Order.query.filter_by(user_id=current_user.id, archived=False).order_by(Order.id.desc()).all()
+    for o in active_orders:
+        if not o.client_seen:
+            o.client_seen = True
+    SupportMessage.query.filter_by(user_id=current_user.id, is_from_support=True, seen=False).update({"seen": True})
+    db.session.commit()
+
     return render_template("profile.html", active_orders=active_orders)
 
 @app.route("/profile/delete", methods=["POST"])
@@ -641,6 +783,92 @@ def push_test():
     sent = send_push(current_user.id, "Тестовое уведомление", "Это тестовый push из Перезагрузки", url="/")
     return {"ok": sent > 0, "tokens": len(tokens), "sent": sent}
 
+# ============ ВЕРИФИКАЦИЯ — МАРШРУТЫ ============
+
+@app.route("/verify/send", methods=["POST"])
+def verify_send():
+    if not current_user.is_authenticated:
+        return redirect(url_for("login"))
+    channel = (request.form.get("channel") or "").strip()
+    if channel not in ("email", "telegram", "sms"):
+        flash("Неизвестный канал", "error")
+        return redirect(url_for("profile"))
+    _verify_send_logic(channel)
+    return redirect(url_for("profile"))
+
+@app.route("/verify/confirm", methods=["POST"])
+def verify_confirm():
+    if not current_user.is_authenticated:
+        return redirect(url_for("login"))
+    code = (request.form.get("code") or "").strip()
+    u = current_user
+    if not u.verify_code or not u.code_expires:
+        flash("Сначала запросите код.", "error")
+        return redirect(url_for("profile"))
+    if datetime.utcnow() > u.code_expires:
+        flash("Код истёк. Запросите новый.", "error")
+        return redirect(url_for("profile"))
+    if code != u.verify_code:
+        flash("Неверный код.", "error")
+        return redirect(url_for("profile"))
+
+    u.verification_status = "verified"
+    if u.verify_channel == "email":
+        u.email_verified = True
+    elif u.verify_channel == "telegram":
+        u.telegram_verified = True
+    u.verify_code = None
+    u.code_expires = None
+    db.session.commit()
+    flash("Аккаунт подтверждён!", "success")
+    return redirect(url_for("profile"))
+
+@app.route("/verify/bypass", methods=["POST"])
+def verify_bypass():
+    if not current_user.is_authenticated:
+        return redirect(url_for("login"))
+    u = current_user
+    if u.verification_status == "verified":
+        return redirect(url_for("profile"))
+    u.verification_status = "manual_review"
+    db.session.commit()
+
+    send_telegram(f"⚠ <b>Неподтверждённый аккаунт</b>\n"
+                  f"Пользователь: {u.username} (ID {u.id})\n"
+                  f"Телефон: {u.phone or '—'}\n"
+                  f"Email: {u.email or '—'}\n"
+                  f"Telegram: {u.telegram_id or '—'}")
+    for admin_u in User.query.filter(or_(User.is_admin == True, User.role.in_(["admin", "owner"]))).all():
+        try:
+            send_push(admin_u.id, "Неподтверждённый аккаунт",
+                      f"{u.username} требует ручной проверки", url="/admin/verify")
+        except Exception as e:
+            print("push verify bypass:", e)
+
+    flash("Заявка на ручную проверку отправлена. Сотрудник проверит аккаунт.", "success")
+    return redirect(url_for("profile"))
+
+# ============ БЕЙДЖИ ============
+
+@app.route("/api/notifications/count")
+def notifications_count():
+    if not current_user.is_authenticated:
+        return {"profile": 0, "admin": 0}
+    u = current_user
+    if is_staff(u):
+        admin_count = (
+            Order.query.filter_by(staff_seen=False, archived=False).count()
+            + RepairOrder.query.filter_by(staff_seen=False, archived=False).count()
+            + SupportMessage.query.filter_by(seen=False, is_from_support=False).count()
+            + User.query.filter_by(verification_status="manual_review").count()
+        )
+        return {"profile": 0, "admin": admin_count}
+    profile_count = (
+        Order.query.filter_by(user_id=u.id, client_seen=False).count()
+        + SupportMessage.query.filter_by(user_id=u.id, is_from_support=True, seen=False).count()
+    )
+    return {"profile": profile_count, "admin": 0}
+
 # ============ МОИ ЗАКАЗЫ + QR ============
 
 @app.route("/my-orders")
@@ -655,6 +883,9 @@ def my_orders():
     for o in active:
         if o.status == "ready":
             codes[o.id] = get_or_create_pickup_code(o)
+        if not o.client_seen:
+            o.client_seen = True
+    db.session.commit()
     return render_template("my_orders.html",
                            active=active, history=history,
                            show_history=show_history, codes=codes)
@@ -731,6 +962,7 @@ def staff_pickup_issue():
     order.status = "issued"
     order.archived = True
     order.last_status_by = current_user.username
+    order.client_seen = False
     db.session.commit()
     if order.user_id:
         try:
@@ -758,6 +990,7 @@ def staff_pickup_reject():
     order.status = "issued"
     order.archived = True
     order.last_status_by = current_user.username
+    order.client_seen = False
 
     if reason == "defect":
         for oi in order.items:
@@ -779,6 +1012,34 @@ def staff_pickup_reject():
                   f"Причина: {reason_text}\n"
                   f"Сотрудник: {current_user.username}")
     return {"ok": True, "reason": reason}
+
+# ============ АДМИН: ВЕРИФИКАЦИЯ ============
+
+@app.route("/admin/verify")
+@admin_required
+def admin_verify():
+    users = User.query.filter_by(verification_status="manual_review").order_by(User.id.desc()).all()
+    return render_template("admin_verify.html", users=users)
+
+@app.route("/admin/verify/<int:uid>/approve", methods=["POST"])
+@admin_required
+def admin_verify_approve(uid):
+    u = db.session.get(User, uid)
+    if u:
+        u.verification_status = "verified"
+        db.session.commit()
+        flash(f"Пользователь {u.username} подтверждён", "success")
+    return redirect(url_for("admin_verify"))
+
+@app.route("/admin/verify/<int:uid>/reject", methods=["POST"])
+@admin_required
+def admin_verify_reject(uid):
+    u = db.session.get(User, uid)
+    if u:
+        u.verification_status = "unverified"
+        db.session.commit()
+        flash(f"Пользователь {u.username} отклонён", "success")
+    return redirect(url_for("admin_verify"))
 
 # ============ АДМИН: БРАК ============
 
@@ -823,6 +1084,7 @@ def admin_repair_status(rid):
         if request.form.get("price"):
             order.price = float(request.form["price"])
         order.last_status_by = current_user.username
+        order.client_seen = False
         db.session.commit()
 
         if order.status == "done" and old_status != "done":
@@ -921,7 +1183,8 @@ def support():
             db.session.add(SupportMessage(
                 user_id=current_user.id,
                 is_from_support=False,
-                text=text
+                text=text,
+                seen=False
             ))
             db.session.commit()
             send_telegram(f"💬 <b>Сообщение в поддержку</b>\n"
@@ -930,6 +1193,8 @@ def support():
         return redirect(url_for("support"))
 
     messages = SupportMessage.query.filter_by(user_id=current_user.id).order_by(SupportMessage.created_at).all()
+    SupportMessage.query.filter_by(user_id=current_user.id, is_from_support=True, seen=False).update({"seen": True})
+    db.session.commit()
     return render_template("support.html", messages=messages)
 
 @app.route("/admin/support")
@@ -952,7 +1217,8 @@ def admin_support_dialog(user_id):
             db.session.add(SupportMessage(
                 user_id=user_id,
                 is_from_support=True,
-                text=text
+                text=text,
+                seen=False
             ))
             db.session.commit()
             try:
@@ -962,6 +1228,8 @@ def admin_support_dialog(user_id):
         return redirect(url_for("admin_support_dialog", user_id=user_id))
 
     messages = SupportMessage.query.filter_by(user_id=user_id).order_by(SupportMessage.created_at).all()
+    SupportMessage.query.filter_by(user_id=user_id, is_from_support=False, seen=False).update({"seen": True})
+    db.session.commit()
     return render_template("admin_support_dialog.html", messages=messages, user=user)
 
 @app.route("/admin/order/<int:oid>/archive", methods=["POST"])
@@ -992,6 +1260,8 @@ def admin_order_status(oid):
         if request.form.get("total"):
             order.total = float(request.form["total"])
         order.last_status_by = current_user.username
+        if order.status != old_status:
+            order.client_seen = False
         db.session.commit()
         if order.status == "ready" and old_status != "ready" and order.user_id:
             address = order.pickup_address or order.address or ""
@@ -1007,8 +1277,12 @@ def admin_order_status(oid):
 @app.route("/admin/repairs")
 @role_required("master", "manager", "admin", "owner")
 def admin_repairs():
-    return render_template("admin_repairs.html",
-        repairs=RepairOrder.query.filter_by(archived=False).order_by(RepairOrder.id.desc()).all())
+    repairs = RepairOrder.query.filter_by(archived=False).order_by(RepairOrder.id.desc()).all()
+    for r in repairs:
+        if not r.staff_seen:
+            r.staff_seen = True
+    db.session.commit()
+    return render_template("admin_repairs.html", repairs=repairs)
 
 @app.route("/admin/repairs_archive")
 @role_required("master", "manager", "admin", "owner")
@@ -1019,8 +1293,12 @@ def admin_repairs_archive():
 @app.route("/admin/orders")
 @role_required("manager", "admin", "owner")
 def admin_orders():
-    return render_template("admin_orders.html",
-        orders=Order.query.filter_by(archived=False).order_by(Order.id.desc()).all())
+    orders = Order.query.filter_by(archived=False).order_by(Order.id.desc()).all()
+    for o in orders:
+        if not o.staff_seen:
+            o.staff_seen = True
+    db.session.commit()
+    return render_template("admin_orders.html", orders=orders)
 
 @app.route("/admin/orders_archive")
 @role_required("manager", "admin", "owner")
@@ -1087,6 +1365,8 @@ def admin_staff():
             allowed = ("client", "master", "manager", "admin", "owner")
         if role in allowed:
             user.role = role
+            if role in ("master", "manager", "admin", "owner"):
+                user.verification_status = "verified"
             db.session.commit()
             flash("Роль обновлена", "success")
         else:
@@ -1140,6 +1420,21 @@ with app.app_context():
         "ALTER TABLE orders ADD COLUMN pickup_code VARCHAR(20)",
         "ALTER TABLE orders ADD COLUMN pickup_code_date DATE",
         "ALTER TABLE products ADD COLUMN is_defective BOOLEAN DEFAULT FALSE",
+        "ALTER TABLE repair_orders ADD COLUMN staff_seen BOOLEAN DEFAULT FALSE",
+        "ALTER TABLE repair_orders ADD COLUMN client_seen BOOLEAN DEFAULT TRUE",
+        "ALTER TABLE orders ADD COLUMN staff_seen BOOLEAN DEFAULT FALSE",
+        "ALTER TABLE orders ADD COLUMN client_seen BOOLEAN DEFAULT TRUE",
+        "ALTER TABLE support_messages ADD COLUMN seen BOOLEAN DEFAULT FALSE",
+        "ALTER TABLE users ADD COLUMN email VARCHAR(120)",
+        "ALTER TABLE users ADD COLUMN email_verified BOOLEAN DEFAULT FALSE",
+        "ALTER TABLE users ADD COLUMN verify_code VARCHAR(10)",
+        "ALTER TABLE users ADD COLUMN code_expires TIMESTAMP",
+        "ALTER TABLE users ADD COLUMN verify_channel VARCHAR(20)",
+        "ALTER TABLE users ADD COLUMN verify_sent_at TIMESTAMP",
+        "ALTER TABLE users ADD COLUMN telegram_id VARCHAR(40)",
+        "ALTER TABLE users ADD COLUMN telegram_verified BOOLEAN DEFAULT FALSE",
+        "ALTER TABLE users ADD COLUMN verification_status VARCHAR(20) DEFAULT 'unverified'",
+        "UPDATE users SET verification_status = 'verified' WHERE role IN ('master','manager','admin','owner') OR is_admin = TRUE",
     ]:
         try:
             db.session.execute(text(sql))
