@@ -18,6 +18,18 @@ class User(UserMixin, db.Model):
     avatar = db.Column(db.String(255))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+    # === Верификация (Этап 2) ===
+    email = db.Column(db.String(120))
+    email_verified = db.Column(db.Boolean, default=False)
+    verify_code = db.Column(db.String(10))
+    code_expires = db.Column(db.DateTime)
+    verify_channel = db.Column(db.String(20))  # email / telegram / sms
+    verify_sent_at = db.Column(db.DateTime)
+    telegram_id = db.Column(db.String(40))
+    telegram_verified = db.Column(db.Boolean, default=False)
+    # unverified / pending / verified / manual_review
+    verification_status = db.Column(db.String(20), default="unverified")
+
 class RepairOrder(db.Model):
     __tablename__ = "repair_orders"
     id = db.Column(db.Integer, primary_key=True)
@@ -30,6 +42,8 @@ class RepairOrder(db.Model):
     archived = db.Column(db.Boolean, default=False)
     last_status_by = db.Column(db.String(80))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    staff_seen = db.Column(db.Boolean, default=False)
+    client_seen = db.Column(db.Boolean, default=True)
 
 class Product(db.Model):
     __tablename__ = "products"
@@ -75,6 +89,9 @@ class Order(db.Model):
     pickup_code = db.Column(db.String(20))
     pickup_code_date = db.Column(db.Date)
 
+    staff_seen = db.Column(db.Boolean, default=False)
+    client_seen = db.Column(db.Boolean, default=True)
+
     items = db.relationship("OrderItem", backref="order", lazy=True)
 
 class OrderItem(db.Model):
@@ -93,6 +110,7 @@ class SupportMessage(db.Model):
     is_from_support = db.Column(db.Boolean, default=False)
     text = db.Column(db.Text, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    seen = db.Column(db.Boolean, default=False)
 
     user = db.relationship("User")
 
