@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Мои заказы — Перезагрузка{% endblock %}
+{% block content %}
+<h1>Мои заказы</h1>
+
+<div class="history-tabs">
+  <a href="{{ url_for('my_orders') }}" class="{{ 'active' if not show_history else '' }}">Активные</a>
+  <a href="{{ url_for('my_orders', history=1) }}" class="{{ 'active' if show_history else '' }}">История заказов</a>
+</div>
+
+{% if not show_history %}
+  {% if active %}
+    {% for order in active %}
+      <div class="order-card">
+        <div class="order-head">
+          <strong>Заказ №{{ order.id }}</strong>
+          <span class="order-status {{ order.status }}">
+            {% if order.status == 'new' %}Новый
+            {% elif order.status == 'ready' %}Готов к выдаче
+            {% elif order.status == 'issued' %}Выдан
+            {% else %}{{ order.status }}
+            {% endif %}
+          </span>
+        </div>
+        <div class="order-meta">
+          Сумма: <b>{{ order.total }} ₽</b>
+          {% if order.delivery_method == 'pickup' and order.pickup_address %}
+            · Самовывоз: {{ order.pickup_address }}
+          {% elif order.address %}
+            · Доставка: {{ order.address }}
+          {% endif %}
+        </div>
+
+        {% if order.status == 'ready' %}
+          <div class="qr-wrap">
+            <img class="qr-img" src="{{ url_for('qr', order_id=order.id) }}" alt="QR для выдачи">
+            <div class="qr-hint">Покажите QR сотруднику при получении</div>
+            {% if codes.get(order.id) %}
+              <div class="pickup-code">{{ codes.get(order.id) }}</div>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="empty">Активных заказов нет.</div>
+  {% endif %}
+{% else %}
+  {% if history %}
+    {% for order in history %}
+      <div class="order-card">
+        <div class="order-head">
+          <strong>Заказ №{{ order.id }}</strong>
+          <span class="order-status {{ order.status }}">
+            {% if order.status == 'issued' %}Выдан
+            {% elif order.status == 'new' %}Новый
+            {% elif order.status == 'ready' %}Готов к выдаче
+            {% else %}{{ order.status }}
+            {% endif %}
+          </span>
+        </div>
+        <div class="order-meta">
+          Сумма: <b>{{ order.total }} ₽</b>
+          {% if order.delivery_method == 'pickup' and order.pickup_address %}
+            · Самовывоз: {{ order.pickup_address }}
+          {% elif order.address %}
+            · Доставка: {{ order.address }}
+          {% endif %}
+        </div>
+        {% if order.last_status_by %}
+          <div class="order-meta">Выдал: {{ order.last_status_by }}</div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="empty">История заказов пуста.</div>
+  {% endif %}
+{% endif %}
+
+<div style="margin-top:16px;">
+  <a class="btn secondary" href="{{ url_for('profile') }}">← В профиль</a>
+</div>
+{% endblock %}
