@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Брак — Перезагрузка{% endblock %}
+{% block content %}
+<h1>Брак</h1>
+<p style="color:#64748b;margin-bottom:16px;">
+  Товары, снятые с витрины после отказа «Брак». Склад обнулён.
+</p>
+
+{% if products %}
+  {% for p in products %}
+    <div class="defect-card">
+      <div class="defect-name">{{ p.name }}</div>
+      <div class="defect-meta">
+        Категория: {{ p.category or '—' }} · Цена: {{ p.price }} ₽ · Остаток: {{ p.stock }}
+      </div>
+    </div>
+  {% endfor %}
+{% else %}
+  <div class="empty">Бракованных товаров нет.</div>
+{% endif %}
+
+<div style="margin-top:16px;">
+  <a class="btn secondary" href="{{ url_for('admin') }}">← В админку</a>
+</div>
+{% endblock %}
