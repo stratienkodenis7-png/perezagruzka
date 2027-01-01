@@ -41,6 +41,7 @@ class Product(db.Model):
     price_staff = db.Column(db.Float)
     stock = db.Column(db.Integer, default=0)
     image_url = db.Column(db.String(255))
+    is_defective = db.Column(db.Boolean, default=False)
 
 class CartItem(db.Model):
     __tablename__ = "cart_items"
@@ -55,7 +56,7 @@ class Order(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"))
     total = db.Column(db.Float, default=0.0)
-    status = db.Column(db.String(30), default="new")
+    status = db.Column(db.String(30), default="new")  # new / ready / issued
     archived = db.Column(db.Boolean, default=False)
 
     delivery_method = db.Column(db.String(20), default="pickup")
@@ -70,6 +71,9 @@ class Order(db.Model):
     change_from = db.Column(db.Float)
 
     last_status_by = db.Column(db.String(80))
+
+    pickup_code = db.Column(db.String(20))
+    pickup_code_date = db.Column(db.Date)
 
     items = db.relationship("OrderItem", backref="order", lazy=True)
 
