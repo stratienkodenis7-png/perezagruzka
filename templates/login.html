@@ -11,5 +11,8 @@
 </form>
 {% if app_mode != 'staff' %}
 <p>Нет аккаунта? <a href="{{ url_for('register') }}">Регистрация</a></p>
+<p style="margin-top:8px;"><a href="{{ url_for('forgot') }}">Забыли пароль?</a></p>
+{% else %}
+<p style="margin-top:8px;"><a href="{{ url_for('forgot') }}">Забыли пароль?</a></p>
 {% endif %}
 {% endblock %}
