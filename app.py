@@ -170,12 +170,30 @@ def send_push(user_id, title, body, url=None):
         payload = {
             "message": {
                 "token": t.token,
+                "notification": {
+                    "title": title,
+                    "body": body,
+                },
                 "data": {
                     "title": title,
                     "body": body,
                     "url": url or "/"
                 },
-                "webpush": {"headers": {"Urgency": "high"}}
+                "android": {
+                    "priority": "HIGH",
+                    "notification": {
+                        "channel_id": "default",
+                        "sound": "default"
+                    }
+                },
+                "webpush": {
+                    "headers": {"Urgency": "high"},
+                    "notification": {
+                        "title": title,
+                        "body": body,
+                        "icon": "https://perezagruzka.onrender.com/static/icon-192.png"
+                    }
+                }
             }
         }
         try:
@@ -428,7 +446,6 @@ def generate_verify_code():
     return f"{secrets.randbelow(1000000):06d}"
 
 def _send_code_to_user(u, channel):
-    """Генерирует код, сохраняет в user и отправляет выбранным каналом. Возвращает (sent, code)."""
     code = generate_verify_code()
     u.verify_code = code
     u.code_expires = datetime.utcnow() + timedelta(minutes=10)
