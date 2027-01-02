@@ -5,13 +5,13 @@
 <div class="admin-menu">
   <a class="btn" href="{{ url_for('admin_staff') }}">Сотрудники</a>
   <a class="btn" href="{{ url_for('admin_clients') }}">Клиенты</a>
-  <a class="btn" href="{{ url_for('admin_verify') }}">Неподтверждённые</a>
-  <a class="btn" href="{{ url_for('admin_support') }}">Поддержка</a>
-  <a class="btn" href="{{ url_for('admin_repairs') }}">Заявки на ремонт</a>
+  <a class="btn" href="{{ url_for('admin_verify') }}">Неподтверждённые<span id="badge-verify" class="nav-badge" style="display:none;"></span></a>
+  <a class="btn" href="{{ url_for('admin_support') }}">Поддержка<span id="badge-support" class="nav-badge" style="display:none;"></span></a>
+  <a class="btn" href="{{ url_for('admin_repairs') }}">Заявки на ремонт<span id="badge-repairs" class="nav-badge" style="display:none;"></span></a>
   <a class="btn secondary" href="{{ url_for('admin_repairs_archive') }}">Архив заявок</a>
-  <a class="btn" href="{{ url_for('admin_orders') }}">Заказы магазина</a>
+  <a class="btn" href="{{ url_for('admin_orders') }}">Заказы магазина<span id="badge-orders" class="nav-badge" style="display:none;"></span></a>
   <a class="btn secondary" href="{{ url_for('admin_orders_archive') }}">Архив заказов</a>
-  <a class="btn" href="{{ url_for('staff_pickup') }}">Выдача заказов</a>
+  <a class="btn" href="{{ url_for('staff_pickup') }}">Выдача заказов<span id="badge-pickup" class="nav-badge" style="display:none;"></span></a>
   <a class="btn" href="{{ url_for('admin_products') }}">Товары</a>
   <a class="btn secondary" href="{{ url_for('admin_defective') }}">Брак</a>
 </div>
