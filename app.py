@@ -31,15 +31,24 @@ def send_telegram(message):
 def send_telegram_to_user(telegram_id, text):
     if not TELEGRAM_TOKEN or not telegram_id:
         return False
+    tg_id = str(telegram_id).strip()
+    if not tg_id.isdigit():
+        print("Telegram user error: telegram_id is not numeric:", tg_id)
+        return False
     try:
         url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
         data = urllib.parse.urlencode({
-            "chat_id": telegram_id,
+            "chat_id": tg_id,
             "text": text,
             "parse_mode": "HTML"
         }).encode()
-        urllib.request.urlopen(url, data=data, timeout=5)
-        return True
+        with urllib.request.urlopen(url, data=data, timeout=5) as resp:
+            body = resp.read().decode("utf-8", "ignore")
+            try:
+                js = json_lib.loads(body)
+                return bool(js.get("ok"))
+            except Exception:
+                return True
     except Exception as e:
         print("Telegram user error:", e)
         return False
@@ -424,10 +433,15 @@ def _verify_send_logic(channel):
         flash("Сначала укажите email в профиле.", "error")
         return
     if channel == "telegram" and not u.telegram_id:
-        flash("Сначала укажите Telegram ID в профиле (узнать: @userinfobot).", "error")
+        flash("Сначала укажите Telegram ID в профиле (числовой ID из @userinfobot).", "error")
         return
     if channel == "sms" and not u.phone:
         flash("Сначала укажите телефон в профиле.", "error")
+        return
+
+    if channel == "telegram" and not str(u.telegram_id).strip().isdigit():
+        flash("Telegram ID должен быть числом (например 123456789), а не @username. "
+              "Узнайте в @userinfobot и отправьте /start боту @Peregruzka_service_bot.", "error")
         return
 
     code = generate_verify_code()
@@ -460,7 +474,7 @@ def _verify_send_logic(channel):
     else:
         db.session.commit()
         flash(f"Не удалось отправить через {channel}. Попробуйте другой канал.", "error")
-        if os.environ.get("VERIFY_DEBUG") == "1":
+        if os.environ.get("VERIFY_DEBUG", "0") == "1":
             flash(f"[DEBUG] Код: {code}", "success")
 
 # ============ БАЗОВЫЕ МАРШРУТЫ ============
@@ -734,12 +748,10 @@ def profile():
         flash("Профиль обновлён", "success")
         return redirect(url_for("profile"))
 
-    # Помечаем заказы и сообщения как просмотренные
     active_orders = Order.query.filter_by(user_id=current_user.id, archived=False).order_by(Order.id.desc()).all()
     for o in active_orders:
         if not o.client_seen:
             o.client_seen = True
-    SupportMessage.query.filter_by(user_id=current_user.id, is_from_support=True, seen=False).update({"seen": True})
     db.session.commit()
 
     return render_template("profile.html", active_orders=active_orders)
@@ -848,26 +860,31 @@ def verify_bypass():
     flash("Заявка на ручную проверку отправлена. Сотрудник проверит аккаунт.", "success")
     return redirect(url_for("profile"))
 
-# ============ БЕЙДЖИ ============
+# ============ БЕЙДЖИ (по разделам) ============
 
 @app.route("/api/notifications/count")
 def notifications_count():
     if not current_user.is_authenticated:
-        return {"profile": 0, "admin": 0}
+        return {
+            "profile": 0, "support": 0, "repairs": 0,
+            "orders": 0, "verify": 0, "pickup": 0, "admin_total": 0,
+        }
     u = current_user
+    res = {
+        "profile": 0, "support": 0, "repairs": 0,
+        "orders": 0, "verify": 0, "pickup": 0, "admin_total": 0,
+    }
     if is_staff(u):
-        admin_count = (
-            Order.query.filter_by(staff_seen=False, archived=False).count()
-            + RepairOrder.query.filter_by(staff_seen=False, archived=False).count()
-            + SupportMessage.query.filter_by(seen=False, is_from_support=False).count()
-            + User.query.filter_by(verification_status="manual_review").count()
-        )
-        return {"profile": 0, "admin": admin_count}
-    profile_count = (
-        Order.query.filter_by(user_id=u.id, client_seen=False).count()
-        + SupportMessage.query.filter_by(user_id=u.id, is_from_support=True, seen=False).count()
-    )
-    return {"profile": profile_count, "admin": 0}
+        res["repairs"] = RepairOrder.query.filter_by(staff_seen=False, archived=False).count()
+        res["orders"] = Order.query.filter_by(staff_seen=False, archived=False).count()
+        res["support"] = SupportMessage.query.filter_by(seen=False, is_from_support=False).count()
+        res["verify"] = User.query.filter_by(verification_status="manual_review").count()
+        res["pickup"] = Order.query.filter_by(status="ready", archived=False).count()
+        res["admin_total"] = res["repairs"] + res["orders"] + res["support"] + res["verify"]
+    else:
+        res["profile"] = Order.query.filter_by(user_id=u.id, client_seen=False).count()
+        res["support"] = SupportMessage.query.filter_by(user_id=u.id, is_from_support=True, seen=False).count()
+    return res
 
 # ============ МОИ ЗАКАЗЫ + QR ============
 
