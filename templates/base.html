@@ -151,7 +151,17 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // === Нативный push + проверка обновлений для Capacitor (Android APK) ===
-if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+(async function initNative() {
+  // Ждём появления моста Capacitor (до 3 секунд)
+  let tries = 0;
+  while ((!window.Capacitor || !window.Capacitor.isNativePlatform || !window.Capacitor.isNativePlatform()) && tries < 30) {
+    await new Promise(r => setTimeout(r, 100));
+    tries++;
+  }
+  if (!window.Capacitor || !window.Capacitor.isNativePlatform || !window.Capacitor.isNativePlatform()) {
+    return; // не APK — выходим
+  }
+
   const banner = document.getElementById('push-banner');
   if (banner) banner.style.display = 'none';
 
@@ -183,87 +193,89 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
     });
   }
 
-  // Проверка обновлений через GitHub Releases (только в APK)
-  (async () => {
-    try {
-      const uaMatch = navigator.userAgent.match(/PeregruzkaApp\/([0-9.]+)/);
-      let installedVersion = uaMatch ? uaMatch[1] : null;
+  // === Проверка обновлений через GitHub Releases ===
+  try {
+    const uaMatch = navigator.userAgent.match(/PeregruzkaApp\/([0-9.]+)/);
+    let installedVersion = uaMatch ? uaMatch[1] : null;
 
-      if (!installedVersion && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
-        try {
-          const info = await window.Capacitor.Plugins.App.getInfo();
-          installedVersion = info.version;
-        } catch (e) {}
+    if (!installedVersion && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+      try {
+        const info = await window.Capacitor.Plugins.App.getInfo();
+        installedVersion = info.version || info.appVersion || info.build || null;
+      } catch (e) {
+        console.warn('App.getInfo failed:', e);
       }
-      if (!installedVersion) {
-        console.warn('Update check: cannot detect app version');
-        return;
-      }
-
-      const CACHE_TTL = 5 * 60 * 1000; // 5 минут
-      const cacheKey = 'update_check_v2';
-      const cacheRaw = localStorage.getItem(cacheKey);
-      let latest = null;
-      if (cacheRaw) {
-        try {
-          const c = JSON.parse(cacheRaw);
-          if (Date.now() - c.ts < CACHE_TTL) latest = c.latest;
-        } catch (e) {}
-      }
-      if (!latest) {
-        const res = await fetch('https://api.github.com/repos/stratiokodenis7-png/perezagruzka/releases/latest', {
-          headers: {'Accept': 'application/vnd.github+json'}
-        });
-        if (!res.ok) return;
-        latest = await res.json();
-        localStorage.setItem(cacheKey, JSON.stringify({ts: Date.now(), latest: latest}));
-      }
-      if (!latest || !latest.tag_name) return;
-      if (localStorage.getItem('update_dismissed_' + latest.tag_name) === '1') return;
-
-      function parseVer(v) {
-        const m = String(v || '').replace(/^v/, '').match(/(\d+)\.(\d+)\.(\d+)/);
-        return m ? [+m[1], +m[2], +m[3]] : null;
-      }
-      const installed = parseVer(installedVersion);
-      const available = parseVer(latest.tag_name);
-      if (!installed || !available) return;
-
-      function isNewer(a, b) {
-        for (let i = 0; i < 3; i++) {
-          if (a[i] > b[i]) return true;
-          if (a[i] < b[i]) return false;
-        }
-        return false;
-      }
-      if (!isNewer(available, installed)) return;
-
-      const isStaff = window.location.pathname.startsWith('/staff');
-      const apkName = isStaff ? 'perezagruzka-staff.apk' : 'perezagruzka-client.apk';
-      const asset = (latest.assets || []).find(a => a.name === apkName);
-      const dlUrl = asset ? asset.browser_download_url : latest.html_url;
-
-      const b = document.createElement('div');
-      b.id = 'update-banner';
-      b.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#2563eb;color:#fff;padding:10px 16px;z-index:10000;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,0.2);';
-      b.innerHTML = '<span>Доступно обновление ' + latest.tag_name + ' (у вас ' + installedVersion + ')</span>' +
-        '<span style="display:flex;gap:6px;">' +
-        '<a href="' + dlUrl + '" target="_blank" rel="noopener" style="background:#fff;color:#2563eb;padding:6px 12px;border-radius:6px;text-decoration:none;font-weight:600;">Скачать</a>' +
-        '<button type="button" id="update-dismiss" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.5);padding:6px 10px;border-radius:6px;cursor:pointer;">×</button>' +
-        '</span>';
-      document.body.appendChild(b);
-      document.body.style.paddingTop = '50px';
-
-      document.getElementById('update-dismiss').addEventListener('click', function() {
-        b.remove();
-        document.body.style.paddingTop = '';
-        localStorage.setItem('update_dismissed_' + latest.tag_name, '1');
-      });
-    } catch (e) {
-      console.warn('update check failed:', e);
     }
-  })();
-}
+    console.log('Update check: installedVersion =', installedVersion);
+    if (!installedVersion) return;
+
+    const CACHE_TTL = 5 * 60 * 1000;
+    const cacheKey = 'update_check_v3';
+    const cacheRaw = localStorage.getItem(cacheKey);
+    let latest = null;
+    if (cacheRaw) {
+      try {
+        const c = JSON.parse(cacheRaw);
+        if (Date.now() - c.ts < CACHE_TTL) latest = c.latest;
+      } catch (e) {}
+    }
+    if (!latest) {
+      const res = await fetch('https://api.github.com/repos/stratiokodenis7-png/perezagruzka/releases/latest', {
+        headers: {'Accept': 'application/vnd.github+json'}
+      });
+      if (!res.ok) { console.warn('GitHub API status:', res.status); return; }
+      latest = await res.json();
+      localStorage.setItem(cacheKey, JSON.stringify({ts: Date.now(), latest: latest}));
+    }
+    console.log('Update check: latest tag =', latest && latest.tag_name);
+    if (!latest || !latest.tag_name) return;
+    if (localStorage.getItem('update_dismissed_' + latest.tag_name) === '1') return;
+
+    function parseVer(v) {
+      const m = String(v || '').replace(/^v/, '').match(/(\d+)\.(\d+)\.(\d+)/);
+      return m ? [+m[1], +m[2], +m[3]] : null;
+    }
+    const installed = parseVer(installedVersion);
+    const available = parseVer(latest.tag_name);
+    if (!installed || !available) return;
+
+    function isNewer(a, b) {
+      for (let i = 0; i < 3; i++) {
+        if (a[i] > b[i]) return true;
+        if (a[i] < b[i]) return false;
+      }
+      return false;
+    }
+    if (!isNewer(available, installed)) {
+      console.log('Update check: already up to date');
+      return;
+    }
+
+    const isStaff = window.location.pathname.startsWith('/staff');
+    const apkName = isStaff ? 'perezagruzka-staff.apk' : 'perezagruzka-client.apk';
+    const asset = (latest.assets || []).find(a => a.name === apkName);
+    const dlUrl = asset ? asset.browser_download_url : latest.html_url;
+
+    const b = document.createElement('div');
+    b.id = 'update-banner';
+    b.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#2563eb;color:#fff;padding:10px 16px;z-index:10000;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,0.2);';
+    b.innerHTML = '<span>Доступно обновление ' + latest.tag_name + ' (у вас ' + installedVersion + ')</span>' +
+      '<span style="display:flex;gap:6px;">' +
+      '<a href="' + dlUrl + '" target="_blank" rel="noopener" style="background:#fff;color:#2563eb;padding:6px 12px;border-radius:6px;text-decoration:none;font-weight:600;">Скачать</a>' +
+      '<button type="button" id="update-dismiss" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.5);padding:6px 10px;border-radius:6px;cursor:pointer;">×</button>' +
+      '</span>';
+    document.body.appendChild(b);
+    document.body.style.paddingTop = '50px';
+
+    document.getElementById('update-dismiss').addEventListener('click', function() {
+      b.remove();
+      document.body.style.paddingTop = '';
+      localStorage.setItem('update_dismissed_' + latest.tag_name, '1');
+    });
+  } catch (e) {
+    console.warn('update check failed:', e);
+  }
+})();
 </script>
 
 {% if current_user.is_authenticated %}
