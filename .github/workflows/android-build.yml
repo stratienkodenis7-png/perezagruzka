@@ -73,7 +73,7 @@ jobs:
 
       - name: Generate Android assets (icons + splash)
         working-directory: mobile
-        run: ./node_modules/.bin/capacitor-assets generate --android
+        run: npx --yes @capacitor/assets generate --android
 
       - name: Copy google-services.json
         run: cp mobile/google-services.json mobile/android/app/google-services.json
