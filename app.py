@@ -1018,10 +1018,13 @@ REPO_SLUG = "stratiokodenis7-png/perezagruzka"
 
 
 def _fetch_latest_release():
-    """Возвращает данные о последнем релизе или None.
-    Использует HTML-редирект GitHub (без API rate limit),
-    при неудаче — fallback на GitHub API."""
-    # 1) HTML-редирект: GET https://github.com/USER/REPO/releases/latest -> 302 c Location
+    """Возвращает данные о последнем релизе или None."""
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    api_headers = {"Accept": "application/vnd.github+json", "User-Agent": "PeregruzkaServer"}
+    if token:
+        api_headers["Authorization"] = f"Bearer {token}"
+
+    # 1) HTML-редирект (без rate limit)
     try:
         r = requests.get(
             f"https://github.com/{REPO_SLUG}/releases/latest",
@@ -1041,18 +1044,15 @@ def _fetch_latest_release():
                     "client_url": f"{base}/perezagruzka-client.apk",
                     "staff_url": f"{base}/perezagruzka-staff.apk",
                     "page_url": f"https://github.com/{REPO_SLUG}/releases/tag/{tag}",
-                    "_source": "html",
                 }
-        else:
-            print("html update: unexpected status", r.status_code)
     except Exception as e:
         print("html update error:", e)
 
-    # 2) Fallback на GitHub API
+    # 2) API (с токеном лимит 5000/час)
     try:
         r = requests.get(
             f"https://api.github.com/repos/{REPO_SLUG}/releases/latest",
-            headers={"Accept": "application/vnd.github+json", "User-Agent": "PeregruzkaServer"},
+            headers=api_headers,
             timeout=8,
         )
         if r.status_code == 200:
@@ -1074,7 +1074,6 @@ def _fetch_latest_release():
                 "client_url": client_url,
                 "staff_url": staff_url,
                 "page_url": j.get("html_url"),
-                "_source": "api",
             }
         print("GitHub API update status:", r.status_code)
     except Exception as e:
@@ -1095,7 +1094,6 @@ def api_app_update():
         _update_cache["data"] = data
         return data
 
-    # Если не получилось — отдаём кэш, если есть, иначе 200 с ok:false (НЕ 502!)
     if _update_cache["data"]:
         return _update_cache["data"]
     return {"ok": False, "error": "unavailable"}, 200
