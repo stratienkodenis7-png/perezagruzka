@@ -1013,90 +1013,29 @@ def notifications_count():
 
 # ============ ПРОВЕРКА ОБНОВЛЕНИЙ ПРИЛОЖЕНИЯ ============
 
-_update_cache = {"ts": 0, "data": None}
-REPO_SLUG = "stratiokodenis7-png/perezagruzka"
-
-
-def _fetch_latest_release():
-    """Возвращает данные о последнем релизе или None."""
-    token = os.environ.get("GITHUB_TOKEN", "").strip()
-    api_headers = {"Accept": "application/vnd.github+json", "User-Agent": "PeregruzkaServer"}
-    if token:
-        api_headers["Authorization"] = f"Bearer {token}"
-
-    # 1) HTML-редирект (без rate limit)
-    try:
-        r = requests.get(
-            f"https://github.com/{REPO_SLUG}/releases/latest",
-            headers={"User-Agent": "PeregruzkaServer/1.0"},
-            timeout=8,
-            allow_redirects=False,
-        )
-        loc = r.headers.get("Location") or r.headers.get("location") or ""
-        if "/releases/tag/" in loc:
-            tag = loc.split("/releases/tag/")[-1].strip().split("?")[0].split("/")[0]
-            if tag:
-                base = f"https://github.com/{REPO_SLUG}/releases/download/{tag}"
-                return {
-                    "ok": True,
-                    "tag": tag,
-                    "latest": tag.lstrip("v"),
-                    "client_url": f"{base}/perezagruzka-client.apk",
-                    "staff_url": f"{base}/perezagruzka-staff.apk",
-                    "page_url": f"https://github.com/{REPO_SLUG}/releases/tag/{tag}",
-                }
-    except Exception as e:
-        print("html update error:", e)
-
-    # 2) API (с токеном лимит 5000/час)
-    try:
-        r = requests.get(
-            f"https://api.github.com/repos/{REPO_SLUG}/releases/latest",
-            headers=api_headers,
-            timeout=8,
-        )
-        if r.status_code == 200:
-            j = r.json()
-            tag = j.get("tag_name") or ""
-            assets = j.get("assets") or []
-            client_url = next(
-                (a.get("browser_download_url") for a in assets if a.get("name") == "perezagruzka-client.apk"),
-                j.get("html_url"),
-            )
-            staff_url = next(
-                (a.get("browser_download_url") for a in assets if a.get("name") == "perezagruzka-staff.apk"),
-                j.get("html_url"),
-            )
-            return {
-                "ok": True,
-                "tag": tag,
-                "latest": tag.lstrip("v"),
-                "client_url": client_url,
-                "staff_url": staff_url,
-                "page_url": j.get("html_url"),
-            }
-        print("GitHub API update status:", r.status_code)
-    except Exception as e:
-        print("api update error:", e)
-
-    return None
-
-
 @app.route("/api/app/update")
 def api_app_update():
-    now = time.time()
-    if _update_cache["data"] and (now - _update_cache["ts"] < 300):
-        return _update_cache["data"]
-
-    data = _fetch_latest_release()
-    if data:
-        _update_cache["ts"] = now
-        _update_cache["data"] = data
-        return data
-
-    if _update_cache["data"]:
-        return _update_cache["data"]
-    return {"ok": False, "error": "unavailable"}, 200
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    path = os.path.join(base_dir, "static", "latest_app.json")
+    latest = None
+    if os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                j = json_lib.load(f)
+                latest = str(j.get("latest") or "").strip()
+        except Exception as e:
+            print("latest_app.json read error:", e)
+    if not latest:
+        return {"ok": False, "error": "no_version_file"}, 200
+    tag = "v" + latest
+    return {
+        "ok": True,
+        "tag": tag,
+        "latest": latest,
+        "client_url": f"https://github.com/stratiokodenis7-png/perezagruzka/releases/download/{tag}/perezagruzka-client.apk",
+        "staff_url": f"https://github.com/stratiokodenis7-png/perezagruzka/releases/download/{tag}/perezagruzka-staff.apk",
+        "page_url": f"https://github.com/stratiokodenis7-png/perezagruzka/releases/tag/{tag}",
+    }
 
 # ============ МОИ ЗАКАЗЫ + QR ============
 
