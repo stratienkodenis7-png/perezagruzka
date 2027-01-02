@@ -58,10 +58,11 @@ jobs:
           APP_ID: ${{ matrix.app_id }}
           APP_NAME: ${{ matrix.app_name }}
           APP_URL: ${{ matrix.app_url }}
+          BUILD_NUMBER: ${{ github.run_number }}
         run: |
           mkdir -p www
           if [ ! -f www/index.html ]; then echo "<!DOCTYPE html><html><body>Loading...</body></html>" > www/index.html; fi
-          node -e "const fs=require('fs'); const c=JSON.parse(fs.readFileSync('capacitor.config.json','utf8')); c.appId=process.env.APP_ID; c.appName=process.env.APP_NAME; c.server.url=process.env.APP_URL; fs.writeFileSync('capacitor.config.json', JSON.stringify(c,null,2));"
+          node -e 'const fs=require("fs"); const c=JSON.parse(fs.readFileSync("capacitor.config.json","utf8")); c.appId=process.env.APP_ID; c.appName=process.env.APP_NAME; c.server.url=process.env.APP_URL; c.android=c.android||{}; c.android.appendUserAgent=" PeregruzkaApp/1.0."+process.env.BUILD_NUMBER; fs.writeFileSync("capacitor.config.json", JSON.stringify(c,null,2));'
           npm install --include=dev
           npx cap add android
 
