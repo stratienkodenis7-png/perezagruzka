@@ -28,29 +28,20 @@
       vertical-align: middle;
       margin-left: 4px;
     }
-    .pw-eye {
-      position: relative;
-      display: block;
-    }
+    .pw-eye { position: relative; display: block; }
     .pw-eye input { padding-right: 36px; }
     .pw-eye button {
-      position: absolute;
-      right: 6px;
-      top: 50%;
+      position: absolute; right: 6px; top: 50%;
       transform: translateY(-50%);
-      border: none;
-      background: transparent;
-      cursor: pointer;
-      font-size: 16px;
-      opacity: 0.6;
-      padding: 4px;
+      border: none; background: transparent; cursor: pointer;
+      font-size: 16px; opacity: 0.6; padding: 4px;
     }
     .pw-eye button:hover { opacity: 1; }
   </style>
 </head>
 <body>
 <header>
-    <a class="logo" href="{{ url_for('index') }}">
+  <a class="logo" href="{{ url_for('index') }}">
     <img src="/static/icon-192.png" alt="Перезагрузка" class="logo-img">
     <span class="logo-text">
       <span class="logo-title">Переза<span class="logo-accent">грузка</span></span>
@@ -63,7 +54,7 @@
     <a href="{{ url_for('repair_track') }}">Проверить заявку</a>
     <a href="{{ url_for('shop') }}">Магазин</a>
     <a href="{{ url_for('cart') }}">Корзина</a>
-    <a href="{{ url_for('support') }}">Поддержка</a>
+    <a href="{{ url_for('support') }}">Поддержка<span id="badge-support" class="nav-badge" style="display:none;"></span></a>
     {% if current_user.is_authenticated %}
       <a href="{{ url_for('profile') }}">Профиль<span id="badge-profile" class="nav-badge" style="display:none;"></span></a>
       {% if current_user.is_admin or current_user.role in ['admin', 'owner'] %}
@@ -106,7 +97,6 @@ if ('serviceWorker' in navigator) {
 </script>
 
 <script>
-// === Бейджи-«шарики» ===
 (function() {
   function setBadge(el, n) {
     if (!el) return;
@@ -122,7 +112,12 @@ if ('serviceWorker' in navigator) {
       .then(r => r.ok ? r.json() : {})
       .then(d => {
         setBadge(document.getElementById('badge-profile'), d.profile || 0);
-        setBadge(document.getElementById('badge-admin'), d.admin || 0);
+        setBadge(document.getElementById('badge-support'), d.support || 0);
+        setBadge(document.getElementById('badge-admin'), d.admin_total || 0);
+        setBadge(document.getElementById('badge-repairs'), d.repairs || 0);
+        setBadge(document.getElementById('badge-orders'), d.orders || 0);
+        setBadge(document.getElementById('badge-verify'), d.verify || 0);
+        setBadge(document.getElementById('badge-pickup'), d.pickup || 0);
       })
       .catch(() => {});
   }
@@ -130,7 +125,6 @@ if ('serviceWorker' in navigator) {
   setInterval(poll, 30000);
 })();
 
-// === Eye-кнопка для всех паролей ===
 document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('input[type="password"]').forEach(function(input) {
     if (input.dataset.eyeAdded) return;
