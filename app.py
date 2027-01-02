@@ -427,6 +427,36 @@ class CartLine:
 def generate_verify_code():
     return f"{secrets.randbelow(1000000):06d}"
 
+def _send_code_to_user(u, channel):
+    """Генерирует код, сохраняет в user и отправляет выбранным каналом. Возвращает (sent, code)."""
+    code = generate_verify_code()
+    u.verify_code = code
+    u.code_expires = datetime.utcnow() + timedelta(minutes=10)
+    u.verify_sent_at = datetime.utcnow()
+    u.verify_channel = channel
+
+    sent = False
+    if channel == "telegram":
+        if str(u.telegram_id or "").strip().isdigit():
+            sent = send_telegram_to_user(
+                u.telegram_id,
+                f"🔐 Код подтверждения: <b>{code}</b>\nДействует 10 минут."
+            )
+    elif channel == "email":
+        if u.email:
+            sent = send_email_brevo(
+                u.email,
+                "Код подтверждения — Перезагрузка",
+                f"<p>Ваш код: <b style='font-size:22px;letter-spacing:4px'>{code}</b></p>"
+                f"<p>Действует 10 минут.</p>"
+            )
+    elif channel == "sms":
+        if u.phone:
+            sent = send_sms_smsru(u.phone, f"Перезагрузка: код {code}")
+
+    db.session.commit()
+    return sent, code
+
 def _verify_send_logic(channel):
     u = current_user
     if channel == "email" and not u.email:
@@ -444,27 +474,7 @@ def _verify_send_logic(channel):
               "Узнайте в @userinfobot и отправьте /start боту @Peregruzka_service_bot.", "error")
         return
 
-    code = generate_verify_code()
-    u.verify_code = code
-    u.code_expires = datetime.utcnow() + timedelta(minutes=10)
-    u.verify_sent_at = datetime.utcnow()
-    u.verify_channel = channel
-
-    sent = False
-    if channel == "telegram":
-        sent = send_telegram_to_user(
-            u.telegram_id,
-            f"🔐 Код подтверждения: <b>{code}</b>\nДействует 10 минут."
-        )
-    elif channel == "email":
-        sent = send_email_brevo(
-            u.email,
-            "Код подтверждения — Перезагрузка",
-            f"<p>Ваш код: <b style='font-size:22px;letter-spacing:4px'>{code}</b></p>"
-            f"<p>Действует 10 минут.</p>"
-        )
-    elif channel == "sms":
-        sent = send_sms_smsru(u.phone, f"Перезагрузка: код {code}")
+    sent, code = _send_code_to_user(u, channel)
 
     if sent:
         u.verification_status = "pending"
@@ -472,7 +482,6 @@ def _verify_send_logic(channel):
         ch_name = {"email": "почту", "telegram": "Telegram", "sms": "SMS"}[channel]
         flash(f"Код отправлен на {ch_name}. Проверьте в течение 10 минут.", "success")
     else:
-        db.session.commit()
         flash(f"Не удалось отправить через {channel}. Попробуйте другой канал.", "error")
         if os.environ.get("VERIFY_DEBUG", "0") == "1":
             flash(f"[DEBUG] Код: {code}", "success")
@@ -705,6 +714,104 @@ def logout():
     logout_user()
     session.pop("app_mode", None)
     return redirect(url_for("index"))
+
+# ============ ВОССТАНОВЛЕНИЕ ПАРОЛЯ ============
+
+@app.route("/forgot", methods=["GET", "POST"])
+def forgot():
+    if current_user.is_authenticated:
+        return redirect(url_for("profile"))
+    found_user = None
+    q = ""
+    if request.method == "POST":
+        action = request.form.get("action")
+        if action == "send":
+            uid = request.form.get("uid")
+            channel = request.form.get("channel")
+            u = db.session.get(User, int(uid)) if (uid and uid.isdigit()) else None
+            if not u or channel not in ("email", "telegram", "sms"):
+                flash("Некорректный запрос.", "error")
+                return redirect(url_for("forgot"))
+            if channel == "email" and not u.email:
+                flash("У аккаунта не указан email.", "error")
+                return redirect(url_for("forgot"))
+            if channel == "telegram" and not (u.telegram_id and str(u.telegram_id).strip().isdigit()):
+                flash("У аккаунта не указан корректный числовой Telegram ID.", "error")
+                return redirect(url_for("forgot"))
+            if channel == "sms" and not u.phone:
+                flash("У аккаунта не указан телефон.", "error")
+                return redirect(url_for("forgot"))
+
+            sent, code = _send_code_to_user(u, channel)
+            if sent:
+                session["reset_user_id"] = u.id
+                session["reset_channel"] = channel
+                flash("Код отправлен. Введите его и задайте новый пароль.", "success")
+                return redirect(url_for("reset_password"))
+            else:
+                flash(f"Не удалось отправить код через {channel}. Попробуйте другой канал или напишите на perezagruzka.klients@gmail.com.", "error")
+                if os.environ.get("VERIFY_DEBUG", "0") == "1":
+                    flash(f"[DEBUG] Код: {code}", "success")
+                found_user = u
+        else:
+            q = (request.form.get("query") or "").strip()
+            if q:
+                filters = [User.username == q, User.email == q, User.phone == q]
+                norm = normalize_phone(q)
+                if norm and norm != q:
+                    filters.append(User.phone == norm)
+                u = User.query.filter(or_(*filters)).first()
+                if not u:
+                    flash("Пользователь не найден.", "error")
+                else:
+                    found_user = u
+    return render_template("forgot.html", found_user=found_user, q=q)
+
+@app.route("/reset-password", methods=["GET", "POST"])
+def reset_password():
+    if current_user.is_authenticated:
+        return redirect(url_for("profile"))
+    uid = session.get("reset_user_id")
+    u = db.session.get(User, uid) if uid else None
+    if not u:
+        flash("Сначала запросите восстановление пароля.", "error")
+        return redirect(url_for("forgot"))
+
+    if request.method == "POST":
+        code = (request.form.get("code") or "").strip()
+        new_pw = request.form.get("password") or ""
+        confirm_pw = request.form.get("password2") or ""
+        if not u.verify_code or not u.code_expires or datetime.utcnow() > u.code_expires:
+            flash("Код истёк или не запрошен. Запросите новый.", "error")
+            return redirect(url_for("forgot"))
+        if code != u.verify_code:
+            flash("Неверный код.", "error")
+            return render_template("reset_password.html", user=u)
+        if len(new_pw) < 6:
+            flash("Пароль минимум 6 символов.", "error")
+            return render_template("reset_password.html", user=u)
+        if new_pw != confirm_pw:
+            flash("Пароли не совпадают.", "error")
+            return render_template("reset_password.html", user=u)
+
+        u.password_hash = generate_password_hash(new_pw)
+        if u.verify_channel == "email":
+            u.email_verified = True
+        elif u.verify_channel == "telegram":
+            u.telegram_verified = True
+        if u.verification_status != "verified":
+            u.verification_status = "verified"
+        u.verify_code = None
+        u.code_expires = None
+        db.session.commit()
+        session.pop("reset_user_id", None)
+        session.pop("reset_channel", None)
+        flash("Пароль успешно изменён. Войдите с новым паролем.", "success")
+        return redirect(url_for("login"))
+
+    return render_template("reset_password.html", user=u)
+
+# ============ ПРОФИЛЬ ============
 
 @app.route("/profile", methods=["GET", "POST"])
 @login_required
