@@ -1011,20 +1011,47 @@ def notifications_count():
         res["support"] = SupportMessage.query.filter_by(user_id=u.id, is_from_support=True, seen=False).count()
     return res
 
-# ============ ПРОВЕРКА ОБНОВЛЕНИЙ ПРИЛОЖЕНИЯ (прокси к GitHub) ============
+# ============ ПРОВЕРКА ОБНОВЛЕНИЙ ПРИЛОЖЕНИЯ ============
 
 _update_cache = {"ts": 0, "data": None}
+REPO_SLUG = "stratiokodenis7-png/perezagruzka"
 
-@app.route("/api/app/update")
-def api_app_update():
-    now = time.time()
-    if _update_cache["data"] and (now - _update_cache["ts"] < 300):
-        return _update_cache["data"]
-    repo = "stratiokodenis7-png/perezagruzka"
-    url = f"https://api.github.com/repos/{repo}/releases/latest"
+
+def _fetch_latest_release():
+    """Возвращает данные о последнем релизе или None.
+    Использует HTML-редирект GitHub (без API rate limit),
+    при неудаче — fallback на GitHub API."""
+    # 1) HTML-редирект: GET https://github.com/USER/REPO/releases/latest -> 302 c Location
     try:
         r = requests.get(
-            url,
+            f"https://github.com/{REPO_SLUG}/releases/latest",
+            headers={"User-Agent": "PeregruzkaServer/1.0"},
+            timeout=8,
+            allow_redirects=False,
+        )
+        loc = r.headers.get("Location") or r.headers.get("location") or ""
+        if "/releases/tag/" in loc:
+            tag = loc.split("/releases/tag/")[-1].strip().split("?")[0].split("/")[0]
+            if tag:
+                base = f"https://github.com/{REPO_SLUG}/releases/download/{tag}"
+                return {
+                    "ok": True,
+                    "tag": tag,
+                    "latest": tag.lstrip("v"),
+                    "client_url": f"{base}/perezagruzka-client.apk",
+                    "staff_url": f"{base}/perezagruzka-staff.apk",
+                    "page_url": f"https://github.com/{REPO_SLUG}/releases/tag/{tag}",
+                    "_source": "html",
+                }
+        else:
+            print("html update: unexpected status", r.status_code)
+    except Exception as e:
+        print("html update error:", e)
+
+    # 2) Fallback на GitHub API
+    try:
+        r = requests.get(
+            f"https://api.github.com/repos/{REPO_SLUG}/releases/latest",
             headers={"Accept": "application/vnd.github+json", "User-Agent": "PeregruzkaServer"},
             timeout=8,
         )
@@ -1032,25 +1059,46 @@ def api_app_update():
             j = r.json()
             tag = j.get("tag_name") or ""
             assets = j.get("assets") or []
-            client_url = next((a.get("browser_download_url") for a in assets if a.get("name") == "perezagruzka-client.apk"), j.get("html_url"))
-            staff_url = next((a.get("browser_download_url") for a in assets if a.get("name") == "perezagruzka-staff.apk"), j.get("html_url"))
-            data = {
+            client_url = next(
+                (a.get("browser_download_url") for a in assets if a.get("name") == "perezagruzka-client.apk"),
+                j.get("html_url"),
+            )
+            staff_url = next(
+                (a.get("browser_download_url") for a in assets if a.get("name") == "perezagruzka-staff.apk"),
+                j.get("html_url"),
+            )
+            return {
                 "ok": True,
                 "tag": tag,
                 "latest": tag.lstrip("v"),
                 "client_url": client_url,
                 "staff_url": staff_url,
                 "page_url": j.get("html_url"),
+                "_source": "api",
             }
-            _update_cache["ts"] = now
-            _update_cache["data"] = data
-            return data
-        print("GitHub update API status:", r.status_code)
+        print("GitHub API update status:", r.status_code)
     except Exception as e:
-        print("update api error:", e)
+        print("api update error:", e)
+
+    return None
+
+
+@app.route("/api/app/update")
+def api_app_update():
+    now = time.time()
+    if _update_cache["data"] and (now - _update_cache["ts"] < 300):
+        return _update_cache["data"]
+
+    data = _fetch_latest_release()
+    if data:
+        _update_cache["ts"] = now
+        _update_cache["data"] = data
+        return data
+
+    # Если не получилось — отдаём кэш, если есть, иначе 200 с ok:false (НЕ 502!)
     if _update_cache["data"]:
         return _update_cache["data"]
-    return {"ok": False}, 502
+    return {"ok": False, "error": "unavailable"}, 200
 
 # ============ МОИ ЗАКАЗЫ + QR ============
 
