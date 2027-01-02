@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Восстановление пароля — Перезагрузка{% endblock %}
+{% block content %}
+<h1>Восстановление пароля</h1>
+
+{% if not found_user %}
+  <form method="post" class="form">
+    <input type="hidden" name="action" value="search">
+    <label>Логин, email или телефон
+      <input name="query" value="{{ q }}" required placeholder="например, login / mail@mail.ru / +7900...">
+    </label>
+    <button class="btn" type="submit">Найти аккаунт</button>
+  </form>
+{% else %}
+  <div class="card" style="max-width:600px;">
+    <p>Найден аккаунт: <b>{{ found_user.username }}</b></p>
+    {% if found_user.full_name %}
+      <p style="font-size:14px;color:#64748b;">{{ found_user.full_name }}</p>
+    {% endif %}
+    <p style="margin-top:12px;">Выберите, куда отправить код подтверждения:</p>
+
+    {% set has_any = false %}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+      {% if found_user.telegram_id %}
+        {% set has_any = true %}
+        <form method="post">
+          <input type="hidden" name="action" value="send">
+          <input type="hidden" name="uid" value="{{ found_user.id }}">
+          <input type="hidden" name="channel" value="telegram">
+          <button class="btn" type="submit">Telegram</button>
+        </form>
+      {% endif %}
+      {% if found_user.email %}
+        {% set has_any = true %}
+        <form method="post">
+          <input type="hidden" name="action" value="send">
+          <input type="hidden" name="uid" value="{{ found_user.id }}">
+          <input type="hidden" name="channel" value="email">
+          <button class="btn" type="submit">Почта ({{ found_user.email }})</button>
+        </form>
+      {% endif %}
+      {% if found_user.phone %}
+        {% set has_any = true %}
+        <form method="post">
+          <input type="hidden" name="action" value="send">
+          <input type="hidden" name="uid" value="{{ found_user.id }}">
+          <input type="hidden" name="channel" value="sms">
+          <button class="btn" type="submit">SMS ({{ found_user.phone }})</button>
+        </form>
+      {% endif %}
+    </div>
+
+    {% if not has_any %}
+      <div class="flash error" style="margin-top:12px;">
+        У аккаунта не указаны Telegram ID, email или телефон.
+        Напишите на <b>perezagruzka.klients@gmail.com</b> с описанием ситуации и логином <b>{{ found_user.username }}</b> — мы восстановим доступ вручную.
+      </div>
+    {% endif %}
+
+    <p style="margin-top:16px;">
+      <a href="{{ url_for('forgot') }}">← Искать другой аккаунт</a>
+    </p>
+  </div>
+{% endif %}
+
+<p style="margin-top:16px;"><a href="{{ url_for('login') }}">← Ко входу</a></p>
+{% endblock %}
