@@ -150,7 +150,7 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 });
 
-// === Нативный push для Capacitor (Android APK) ===
+// === Нативный push + проверка обновлений для Capacitor (Android APK) ===
 if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
   const banner = document.getElementById('push-banner');
   if (banner) banner.style.display = 'none';
@@ -182,6 +182,78 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
       }
     });
   }
+
+  // Проверка обновлений через GitHub Releases (только в APK)
+  (async () => {
+    try {
+      const App = window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+      if (!App) return;
+      const info = await App.getInfo();
+      const installedVersion = info.version;
+      if (!installedVersion) return;
+
+      const cacheKey = 'update_check_v1';
+      const cacheRaw = localStorage.getItem(cacheKey);
+      let latest = null;
+      if (cacheRaw) {
+        try {
+          const c = JSON.parse(cacheRaw);
+          if (Date.now() - c.ts < 6 * 3600 * 1000) latest = c.latest;
+        } catch (e) {}
+      }
+      if (!latest) {
+        const res = await fetch('https://api.github.com/repos/stratiokodenis7-png/perezagruzka/releases/latest', {
+          headers: {'Accept': 'application/vnd.github+json'}
+        });
+        if (!res.ok) return;
+        latest = await res.json();
+        localStorage.setItem(cacheKey, JSON.stringify({ts: Date.now(), latest: latest}));
+      }
+      if (!latest || !latest.tag_name) return;
+      if (localStorage.getItem('update_dismissed_' + latest.tag_name) === '1') return;
+
+      function parseVer(v) {
+        const m = String(v || '').replace(/^v/, '').match(/(\d+)\.(\d+)\.(\d+)/);
+        return m ? [+m[1], +m[2], +m[3]] : null;
+      }
+      const installed = parseVer(installedVersion);
+      const available = parseVer(latest.tag_name);
+      if (!installed || !available) return;
+
+      function isNewer(a, b) {
+        for (let i = 0; i < 3; i++) {
+          if (a[i] > b[i]) return true;
+          if (a[i] < b[i]) return false;
+        }
+        return false;
+      }
+      if (!isNewer(available, installed)) return;
+
+      const isStaff = window.location.pathname.startsWith('/staff');
+      const apkName = isStaff ? 'perezagruzka-staff.apk' : 'perezagruzka-client.apk';
+      const asset = (latest.assets || []).find(a => a.name === apkName);
+      const dlUrl = asset ? asset.browser_download_url : latest.html_url;
+
+      const b = document.createElement('div');
+      b.id = 'update-banner';
+      b.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#2563eb;color:#fff;padding:10px 16px;z-index:10000;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,0.2);';
+      b.innerHTML = '<span>Доступно обновление ' + latest.tag_name + '</span>' +
+        '<span style="display:flex;gap:6px;">' +
+        '<a href="' + dlUrl + '" target="_blank" rel="noopener" style="background:#fff;color:#2563eb;padding:6px 12px;border-radius:6px;text-decoration:none;font-weight:600;">Скачать</a>' +
+        '<button type="button" id="update-dismiss" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.5);padding:6px 10px;border-radius:6px;cursor:pointer;">×</button>' +
+        '</span>';
+      document.body.appendChild(b);
+      document.body.style.paddingTop = '50px';
+
+      document.getElementById('update-dismiss').addEventListener('click', function() {
+        b.remove();
+        document.body.style.paddingTop = '';
+        localStorage.setItem('update_dismissed_' + latest.tag_name, '1');
+      });
+    } catch (e) {
+      console.warn('update check failed:', e);
+    }
+  })();
 }
 </script>
 
