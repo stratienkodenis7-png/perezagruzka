@@ -1028,13 +1028,14 @@ def api_app_update():
     if not latest:
         return {"ok": False, "error": "no_version_file"}, 200
     repo = "stratiokodenis7-png/perezagruzka"
+    tag = "v" + latest
     return {
         "ok": True,
-        "tag": "v" + latest,
+        "tag": tag,
         "latest": latest,
-        "client_url": f"https://github.com/{repo}/releases/latest/download/perezagruzka-client.apk",
-        "staff_url": f"https://github.com/{repo}/releases/latest/download/perezagruzka-staff.apk",
-        "page_url": f"https://github.com/{repo}/releases/latest",
+        "client_url": f"https://github.com/{repo}/releases/download/{tag}/perezagruzka-client.apk",
+        "staff_url": f"https://github.com/{repo}/releases/download/{tag}/perezagruzka-staff.apk",
+        "page_url": f"https://github.com/{repo}/releases/tag/{tag}",
     }
 
 # ============ МОИ ЗАКАЗЫ + QR ============
