@@ -1,0 +1,21 @@
+{
+  "appId": "ru.perezagruzka.app",
+  "appName": "Перезагрузка",
+  "webDir": "www",
+  "server": {
+    "url": "https://perezagruzka.onrender.com",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    },
+    "SplashScreen": {
+      "launchShowDuration": 1000,
+      "backgroundColor": "#1e293b"
+    }
+  }
+}
