@@ -10,7 +10,7 @@
   <link rel="manifest" href="/static/manifest.json">
   {% endif %}
   <meta name="theme-color" content="#1e293b">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=12">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=13">
   <script src="/static/firebase-config.js"></script>
   <style>
     .nav-badge {
@@ -91,7 +91,7 @@
 {% endif %}
 
 <script>
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) {
   navigator.serviceWorker.register('/service-worker.js');
 }
 </script>
@@ -149,6 +149,40 @@ document.addEventListener('DOMContentLoaded', function() {
     wrap.appendChild(btn);
   });
 });
+
+// === Нативный push для Capacitor (Android APK) ===
+if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+  const banner = document.getElementById('push-banner');
+  if (banner) banner.style.display = 'none';
+
+  const PN = window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications;
+  if (PN) {
+    PN.addListener('registration', async (token) => {
+      try {
+        await fetch('/push/subscribe', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({token: token.value})
+        });
+      } catch (e) { console.error('native push subscribe', e); }
+    });
+    PN.addListener('registrationError', (err) => console.error('push reg error', err));
+    PN.addListener('pushNotificationReceived', (notification) => {
+      console.log('Push received:', notification);
+    });
+    PN.addListener('pushNotificationActionPerformed', (action) => {
+      const data = action.notification && action.notification.data;
+      if (data && data.url) {
+        window.location.href = data.url;
+      }
+    });
+    PN.requestPermissions().then((res) => {
+      if (res.receive === 'granted') {
+        PN.register();
+      }
+    });
+  }
+}
 </script>
 
 {% if current_user.is_authenticated %}
@@ -158,7 +192,9 @@ import { getMessaging, getToken, onMessage } from "https://www.gstatic.com/fireb
 
 const VAPID_KEY = "BD5eG27VgMpxG2DtXT4wR1WO5S61YDRoGtmdxWk2XCcyBt5MWBQ95sE_-8a5dDjjrDQCBETzMB1zGiJPgUDE0tc";
 
-if (window.firebaseConfig) {
+const isNative = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
+
+if (window.firebaseConfig && !isNative) {
   const app = initializeApp(window.firebaseConfig);
   const messaging = getMessaging(app);
 
