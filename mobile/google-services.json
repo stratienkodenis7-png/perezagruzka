@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "489164122222",
+    "project_id": "perezagruzka-5567d",
+    "storage_bucket": "perezagruzka-5567d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:489164122222:android:d373f5bbf2af5300cb5e7f",
+        "android_client_info": {
+          "package_name": "ru.perezagruzka.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDPhFCUP9nafmDW8G7x2DrOPF2_GKiBuQ4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:489164122222:android:41b63aba4b444eefcb5e7f",
+        "android_client_info": {
+          "package_name": "ru.perezagruzka.staff"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDPhFCUP9nafmDW8G7x2DrOPF2_GKiBuQ4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
