@@ -10,6 +10,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     strategy:
+      max-parallel: 1
       matrix:
         include:
           - target: client
@@ -79,22 +80,42 @@ jobs:
         run: cp mobile/google-services.json mobile/android/app/google-services.json
 
       - name: Cache keystore
-        id: keystore
         uses: actions/cache@v4
         with:
           path: mobile/release.keystore
           key: perezagruzka-keystore-v1
 
-      - name: Generate keystore
-        if: steps.keystore.outputs.cache-hit != 'true'
+      - name: Restore keystore from secret
+        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        working-directory: mobile
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > release.keystore
+
+      - name: Generate keystore if missing
+        id: gen_keystore
         working-directory: mobile
         run: |
+          if [ -f release.keystore ]; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+            exit 0
+          fi
           keytool -genkeypair -v -keystore release.keystore -alias perezagruzka -keyalg RSA -keysize 2048 -validity 10000 -storepass perezagruzka123 -keypass perezagruzka123 -dname "CN=Peregruzka, OU=Mobile, O=Peregruzka, L=Volgograd, S=Volgograd, C=RU"
+          echo "exists=false" >> $GITHUB_OUTPUT
+
+      - name: Upload keystore artifact (скачай и положи в Secret!)
+        if: matrix.target == 'client'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-keystore
+          path: mobile/release.keystore
 
       - name: Patch Android project
         working-directory: mobile
         env:
           APP_NAME: ${{ matrix.app_name }}
+          BUILD_NUMBER: ${{ github.run_number }}
         run: node patch-android.js
 
       - name: Build Release APK
