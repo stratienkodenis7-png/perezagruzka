@@ -1,0 +1,154 @@
+name: Build Android APKs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - target: client
+            app_id: ru.perezagruzka.app
+            app_name: Перезагрузка
+            app_url: https://perezagruzka.onrender.com
+            apk_name: perezagruzka-client.apk
+          - target: staff
+            app_id: ru.perezagruzka.staff
+            app_name: Перезагрузка Сотрудник
+            app_url: https://perezagruzka.onrender.com/staff
+            apk_name: perezagruzka-staff.apk
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK platforms
+        run: |
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Configure Capacitor
+        working-directory: mobile
+        env:
+          APP_ID: ${{ matrix.app_id }}
+          APP_NAME: ${{ matrix.app_name }}
+          APP_URL: ${{ matrix.app_url }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("capacitor.config.json","utf8"));
+            cfg.appId = process.env.APP_ID;
+            cfg.appName = process.env.APP_NAME;
+            cfg.server.url = process.env.APP_URL;
+            fs.writeFileSync("capacitor.config.json", JSON.stringify(cfg, null, 2));
+          '
+          npm install
+          npx cap add android
+
+      - name: Copy google-services.json
+        run: cp mobile/google-services.json mobile/android/app/google-services.json
+
+      - name: Restore or generate release keystore
+        id: keystore
+        uses: actions/cache@v4
+        with:
+          path: mobile/release.keystore
+          key: perezagruzka-keystore-v1
+
+      - name: Generate keystore if missing
+        if: steps.keystore.outputs.cache-hit != 'true'
+        working-directory: mobile
+        run: |
+          keytool -genkeypair -v -keystore release.keystore -alias perezagruzka -keyalg RSA -keysize 2048 -validity 10000 -storepass perezagruzka123 -keypass perezagruzka123 -dname "CN=Peregruzka, OU=Mobile, O=Peregruzka, L=Volgograd, S=Volgograd, C=RU"
+
+      - name: Patch Android project
+        working-directory: mobile
+        env:
+          APP_NAME: ${{ matrix.app_name }}
+        run: |
+          node -e '
+            const fs = require("fs");
+
+            let rootGradle = fs.readFileSync("android/build.gradle", "utf8");
+            if (!rootGradle.includes("com.google.gms:google-services")) {
+              rootGradle = rootGradle.replace(/dependencies\s*\{/, "dependencies {\n        classpath '\''com.google.gms:google-services:4.4.2'\''");
+              fs.writeFileSync("android/build.gradle", rootGradle);
+            }
+
+            let appGradle = fs.readFileSync("android/app/build.gradle", "utf8");
+            if (!appGradle.includes("signingConfigs")) {
+              appGradle = appGradle.replace(/android\s*\{/, `android {
+    signingConfigs {
+        release {
+            storeFile file("../release.keystore")
+            storePassword "perezagruzka123"
+            keyAlias "perezagruzka"
+            keyPassword "perezagruzka123"
+        }
+    }`);
+            }
+            appGradle = appGradle.replace(/buildTypes\s*\{([\s\S]*?)release\s*\{([\s\S]*?)\}/, (m, pre, body) => {
+              if (body.includes("signingConfig")) return m;
+              return `buildTypes {${pre}release {${body}            signingConfig signingConfigs.release\n        }`;
+            });
+            if (!appGradle.includes("com.google.gms.google-services")) {
+              appGradle += "\napply plugin: '\''com.google.gms.google-services'\''\n";
+            }
+            fs.writeFileSync("android/app/build.gradle", appGradle);
+
+            const stringsPath = "android/app/src/main/res/values/strings.xml";
+            let strings = fs.readFileSync(stringsPath, "utf8");
+            strings = strings.replace(/<string name="app_name">.*?<\/string>/, `<string name="app_name">${process.env.APP_NAME}</string>`);
+            strings = strings.replace(/<string name="title_activity_main">.*?<\/string>/, `<string name="title_activity_main">${process.env.APP_NAME}</string>`);
+            fs.writeFileSync(stringsPath, strings);
+          '
+
+      - name: Build Release APK
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Rename APK
+        run: |
+          mkdir -p output
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk "output/${{ matrix.apk_name }}"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.apk_name }}
+          path: output/${{ matrix.apk_name }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all APKs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: perezagruzka-*.apk
+          merge-multiple: true
+          path: apks
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: "Перезагрузка v1.0.${{ github.run_number }}"
+          files: apks/*.apk
+          fail_on_unmatched_files: true
