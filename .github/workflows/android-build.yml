@@ -107,7 +107,7 @@ jobs:
           fi
           keytool -genkeypair -v -keystore release.keystore -alias perezagruzka -keyalg RSA -keysize 2048 -validity 10000 -storepass perezagruzka123 -keypass perezagruzka123 -dname "CN=Peregruzka, OU=Mobile, O=Peregruzka, L=Volgograd, S=Volgograd, C=RU"
 
-      - name: Upload keystore artifact (скачай и положи в Secret!)
+      - name: Upload keystore artifact
         if: matrix.target == 'client'
         uses: actions/upload-artifact@v4
         with:
@@ -142,6 +142,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download all APKs
         uses: actions/download-artifact@v4
         with:
@@ -156,3 +158,13 @@ jobs:
           name: "Перезагрузка v1.0.${{ github.run_number }}"
           files: apks/*.apk
           fail_on_unmatched_files: true
+
+      - name: Save latest version to repo
+        run: |
+          mkdir -p static
+          echo "{\"latest\":\"1.0.${{ github.run_number }}\"}" > static/latest_app.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add static/latest_app.json
+          git commit -m "Update latest app version to 1.0.${{ github.run_number }}" || echo "No changes"
+          git push
