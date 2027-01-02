@@ -18,7 +18,7 @@ if (!appGradle.includes('signingConfigs')) {
     `android {
     signingConfigs {
         release {
-            storeFile file("../release.keystore")
+            storeFile file("../../release.keystore")
             storePassword "perezagruzka123"
             keyAlias "perezagruzka"
             keyPassword "perezagruzka123"
