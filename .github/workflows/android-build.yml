@@ -61,19 +61,19 @@ jobs:
           mkdir -p www
           if [ ! -f www/index.html ]; then echo "<!DOCTYPE html><html><body>Loading...</body></html>" > www/index.html; fi
           node -e "const fs=require('fs'); const c=JSON.parse(fs.readFileSync('capacitor.config.json','utf8')); c.appId=process.env.APP_ID; c.appName=process.env.APP_NAME; c.server.url=process.env.APP_URL; fs.writeFileSync('capacitor.config.json', JSON.stringify(c,null,2));"
-          npm install
+          npm install --include=dev
           npx cap add android
 
       - name: Prepare app icon & splash
         run: |
-          mkdir -p mobile/resources
-          convert "${{ matrix.icon_file }}" -resize 1024x1024 mobile/resources/icon.png
-          convert -size 2732x2732 xc:"#1e293b" \( "${{ matrix.icon_file }}" -resize 900x900 \) -gravity center -composite mobile/resources/splash.png
-          convert -size 2732x2732 xc:"#1e293b" \( "${{ matrix.icon_file }}" -resize 900x900 \) -gravity center -composite mobile/resources/splash-dark.png
+          mkdir -p mobile/assets
+          convert "${{ matrix.icon_file }}" -resize 1024x1024 mobile/assets/icon.png
+          convert -size 2732x2732 xc:"#1e293b" \( "${{ matrix.icon_file }}" -resize 900x900 \) -gravity center -composite mobile/assets/splash.png
+          convert -size 2732x2732 xc:"#1e293b" \( "${{ matrix.icon_file }}" -resize 900x900 \) -gravity center -composite mobile/assets/splash-dark.png
 
       - name: Generate Android assets (icons + splash)
         working-directory: mobile
-        run: npx capacitor-assets generate --android
+        run: ./node_modules/.bin/capacitor-assets generate --android
 
       - name: Copy google-services.json
         run: cp mobile/google-services.json mobile/android/app/google-services.json
