@@ -109,7 +109,7 @@
 <script>
 (function() {
   var sentAt = {{ (current_user.verify_sent_at.timestamp() * 1000) | int }};
-  var bypassAfter = 60000; // 60 секунд
+  var bypassAfter = 60000;
   var btn = document.getElementById('bypass-btn');
   var timer = document.getElementById('bypass-timer');
   var form = document.getElementById('bypass-form');
@@ -171,6 +171,14 @@
   </label>
   <button class="btn" type="submit">Сохранить</button>
 </form>
+
+<div class="card" style="margin-top:16px;max-width:600px;">
+  <h3 style="margin-bottom:8px;">Приложение</h3>
+  <p style="font-size:13px;color:#64748b;margin-bottom:10px;">
+    Проверьте, доступна ли новая версия приложения (работает и в APK, и в браузере).
+  </p>
+  <button type="button" class="btn secondary" id="btn-check-update">Проверить обновления</button>
+</div>
 
 <hr>
 
