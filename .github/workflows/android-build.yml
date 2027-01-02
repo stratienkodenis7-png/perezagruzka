@@ -17,11 +17,13 @@ jobs:
             app_name: Перезагрузка
             app_url: https://perezagruzka.onrender.com
             apk_name: perezagruzka-client.apk
+            icon_file: static/icon-191.png
           - target: staff
             app_id: ru.perezagruzka.staff
             app_name: Перезагрузка Сотрудник
             app_url: https://perezagruzka.onrender.com/staff
             apk_name: perezagruzka-staff.apk
+            icon_file: static/icon-staff-512.png
 
     steps:
       - uses: actions/checkout@v4
@@ -42,6 +44,13 @@ jobs:
       - name: Install Android SDK
         run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
+      - name: Ensure ImageMagick
+        run: |
+          if ! command -v convert >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq imagemagick
+          fi
+
       - name: Configure Capacitor
         working-directory: mobile
         env:
@@ -54,6 +63,17 @@ jobs:
           node -e "const fs=require('fs'); const c=JSON.parse(fs.readFileSync('capacitor.config.json','utf8')); c.appId=process.env.APP_ID; c.appName=process.env.APP_NAME; c.server.url=process.env.APP_URL; fs.writeFileSync('capacitor.config.json', JSON.stringify(c,null,2));"
           npm install
           npx cap add android
+
+      - name: Prepare app icon & splash
+        run: |
+          mkdir -p mobile/resources
+          convert "${{ matrix.icon_file }}" -resize 1024x1024 mobile/resources/icon.png
+          convert -size 2732x2732 xc:"#1e293b" \( "${{ matrix.icon_file }}" -resize 900x900 \) -gravity center -composite mobile/resources/splash.png
+          convert -size 2732x2732 xc:"#1e293b" \( "${{ matrix.icon_file }}" -resize 900x900 \) -gravity center -composite mobile/resources/splash-dark.png
+
+      - name: Generate Android assets (icons + splash)
+        working-directory: mobile
+        run: npx capacitor-assets generate --android
 
       - name: Copy google-services.json
         run: cp mobile/google-services.json mobile/android/app/google-services.json
