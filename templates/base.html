@@ -186,19 +186,28 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
   // Проверка обновлений через GitHub Releases (только в APK)
   (async () => {
     try {
-      const App = window.Capacitor.Plugins && window.Capacitor.Plugins.App;
-      if (!App) return;
-      const info = await App.getInfo();
-      const installedVersion = info.version;
-      if (!installedVersion) return;
+      const uaMatch = navigator.userAgent.match(/PeregruzkaApp\/([0-9.]+)/);
+      let installedVersion = uaMatch ? uaMatch[1] : null;
 
-      const cacheKey = 'update_check_v1';
+      if (!installedVersion && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+        try {
+          const info = await window.Capacitor.Plugins.App.getInfo();
+          installedVersion = info.version;
+        } catch (e) {}
+      }
+      if (!installedVersion) {
+        console.warn('Update check: cannot detect app version');
+        return;
+      }
+
+      const CACHE_TTL = 5 * 60 * 1000; // 5 минут
+      const cacheKey = 'update_check_v2';
       const cacheRaw = localStorage.getItem(cacheKey);
       let latest = null;
       if (cacheRaw) {
         try {
           const c = JSON.parse(cacheRaw);
-          if (Date.now() - c.ts < 6 * 3600 * 1000) latest = c.latest;
+          if (Date.now() - c.ts < CACHE_TTL) latest = c.latest;
         } catch (e) {}
       }
       if (!latest) {
@@ -237,7 +246,7 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
       const b = document.createElement('div');
       b.id = 'update-banner';
       b.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#2563eb;color:#fff;padding:10px 16px;z-index:10000;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,0.2);';
-      b.innerHTML = '<span>Доступно обновление ' + latest.tag_name + '</span>' +
+      b.innerHTML = '<span>Доступно обновление ' + latest.tag_name + ' (у вас ' + installedVersion + ')</span>' +
         '<span style="display:flex;gap:6px;">' +
         '<a href="' + dlUrl + '" target="_blank" rel="noopener" style="background:#fff;color:#2563eb;padding:6px 12px;border-radius:6px;text-decoration:none;font-weight:600;">Скачать</a>' +
         '<button type="button" id="update-dismiss" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.5);padding:6px 10px;border-radius:6px;cursor:pointer;">×</button>' +
