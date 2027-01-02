@@ -1,5 +1,6 @@
 import os
 import io
+import time
 import json as json_lib
 import urllib.request
 import urllib.parse
@@ -1009,6 +1010,47 @@ def notifications_count():
         res["profile"] = Order.query.filter_by(user_id=u.id, client_seen=False).count()
         res["support"] = SupportMessage.query.filter_by(user_id=u.id, is_from_support=True, seen=False).count()
     return res
+
+# ============ ПРОВЕРКА ОБНОВЛЕНИЙ ПРИЛОЖЕНИЯ (прокси к GitHub) ============
+
+_update_cache = {"ts": 0, "data": None}
+
+@app.route("/api/app/update")
+def api_app_update():
+    now = time.time()
+    if _update_cache["data"] and (now - _update_cache["ts"] < 300):
+        return _update_cache["data"]
+    repo = "stratiokodenis7-png/perezagruzka"
+    url = f"https://api.github.com/repos/{repo}/releases/latest"
+    try:
+        r = requests.get(
+            url,
+            headers={"Accept": "application/vnd.github+json", "User-Agent": "PeregruzkaServer"},
+            timeout=8,
+        )
+        if r.status_code == 200:
+            j = r.json()
+            tag = j.get("tag_name") or ""
+            assets = j.get("assets") or []
+            client_url = next((a.get("browser_download_url") for a in assets if a.get("name") == "perezagruzka-client.apk"), j.get("html_url"))
+            staff_url = next((a.get("browser_download_url") for a in assets if a.get("name") == "perezagruzka-staff.apk"), j.get("html_url"))
+            data = {
+                "ok": True,
+                "tag": tag,
+                "latest": tag.lstrip("v"),
+                "client_url": client_url,
+                "staff_url": staff_url,
+                "page_url": j.get("html_url"),
+            }
+            _update_cache["ts"] = now
+            _update_cache["data"] = data
+            return data
+        print("GitHub update API status:", r.status_code)
+    except Exception as e:
+        print("update api error:", e)
+    if _update_cache["data"]:
+        return _update_cache["data"]
+    return {"ok": False}, 502
 
 # ============ МОИ ЗАКАЗЫ + QR ============
 
